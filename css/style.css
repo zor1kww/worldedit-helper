@@ -1,0 +1,27 @@
+:root{--bg:#0a0a0a;--p:#141414;--b:#262626;--a:#00ff41;--d:#888}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Press Start 2P',monospace}
+body{background:var(--bg);color:#fff;font-size:10px;line-height:1.5;padding:16px}
+h1{font-size:14px;color:var(--a);text-align:center;padding-bottom:16px;border-bottom:2px solid var(--b);margin-bottom:16px}
+.layout{display:grid;grid-template-columns:320px 1fr;gap:16px;max-width:1300px;margin:0 auto}
+@media(max-width:850px){.layout{grid-template-columns:1fr}}
+.panel{background:var(--p);border:2px solid var(--b);padding:12px;margin-bottom:12px}
+.t{font-size:9px;color:var(--a);margin-bottom:10px;border-bottom:1px solid var(--b);padding-bottom:4px}
+.f{margin-bottom:10px}
+label,.row{display:block;color:var(--d);font-size:8px;margin-bottom:4px}
+.row{display:flex;justify-content:space-between}.row b{color:var(--a);font-weight:400}
+.oxyz{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+select,input,button{width:100%;background:var(--bg);border:1px solid var(--b);color:#fff;padding:8px;font-size:8px;outline:0}
+input[type=checkbox]{width:auto;margin-right:6px;vertical-align:middle}
+button{cursor:pointer}button:hover,select:focus,input:focus{border-color:var(--a)}
+.main{border-color:var(--a);color:var(--a);text-transform:uppercase;padding:10px}.main:hover{background:var(--a);color:#000}
+.vp{height:420px;background:#000;border:2px solid var(--b)}#cv{width:100%;height:100%;display:block}
+.bar{display:flex;gap:8px;margin-top:8px}.bar select{flex:1}.bar button{width:auto}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.st{background:var(--bg);border:1px solid var(--b);padding:8px;text-align:center;color:var(--d);font-size:8px}.st div{color:var(--a);margin-top:4px}
+#out{background:var(--bg);border:1px solid var(--b);padding:8px;height:160px;overflow:auto;color:#22ff22;font-size:8px;white-space:pre-wrap;word-break:break-all}
+#toast{position:fixed;bottom:16px;right:16px;background:var(--p);border:1px solid var(--a);color:var(--a);padding:10px;font-size:8px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}#toast.err{border-color:#f33;color:#f33}
+#prog{display:none;position:relative;height:14px;margin-top:8px;background:var(--bg);border:1px solid var(--b)}
+#prog i{position:absolute;top:0;bottom:0;left:0;width:0;background:var(--a)}
+#prog span{position:relative;display:block;text-align:center;font-size:8px;line-height:12px;mix-blend-mode:difference}
+#go:disabled{opacity:.5;cursor:wait}
