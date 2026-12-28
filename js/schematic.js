@@ -23,7 +23,8 @@ function oldName(id,v){
  if(id===0)return'air';
  if(OLD_STAIRS[id])return OLD_STAIRS[id]+'_stairs[facing='+['east','west','south','north'][v&3]+',half='+(v&4?'top':'bottom')+']';
  if(id===5||id===125)return WOODS[v&7]+'_planks';
- if(id===17||id===162)return WOODS[(v&3)+(id===162?4:0)]+'_log';
+ if(id===17||id===162)return WOODS[(v&3)+(id===162?4:0)]+'_log[axis='+(['y','x','z','y'][v>>2])+']';
+ if(id===54||id===61||id===62)return(id===54?'chest':'furnace')+'[facing='+({2:'north',3:'south',4:'west',5:'east'})[v]+']';
  if(id===18||id===161)return WOODS[(v&3)+(id===161?4:0)]+'_leaves';
  if(id===35)return COLORS16[v]+'_wool';if(id===95)return COLORS16[v]+'_stained_glass';
  if(id===159)return COLORS16[v]+'_terracotta';if(id===251)return COLORS16[v]+'_concrete';
@@ -45,10 +46,12 @@ function convert(full,unknown){
  const s=Object.fromEntries(st.split(',').map(x=>x.split('='))),shape=(name.match(/_(stairs|slab)$/)||[])[1];
  let id=BLOCK_MAPPING[name],p2=0;if(id===null)return null;
  if(shape){
-  if(shape==='stairs')p2=({north:2,south:0,east:1,west:3}[s.facing]||0)+(s.half==='top'?20:0);
+  if(shape==='stairs')p2=(s.half==='top'?{north:22,south:20,east:23,west:21}:{north:2,south:0,east:1,west:3})[s.facing]||0; // у перевёрнутых +X и -X меняются местами
   else if(s.type==='top')p2=20;
   if(!id||!id.startsWith('stairs:')){const b=name.slice(0,-shape.length-1),base=['','_planks','s','_block'].map(e=>BLOCK_MAPPING[b+e]).find(Boolean);
    if(base)id=s.type==='double'?base:'stairs:'+(shape==='stairs'?'stair_':'slab_')+base.replace(':','_')}}
+ if(!shape&&s.axis)p2=({x:12,z:4})[s.axis]||0; // брёвна
+ if(/:(chest|trapped_chest|ender_chest|furnace)$/.test(name))p2=({north:0,south:2,east:3,west:1})[s.facing]||0;
  if(!id){unknown.add(name);id='default:stone'}
  return{id,p2}}
 
