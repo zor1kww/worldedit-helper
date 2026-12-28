@@ -7,13 +7,25 @@ function buildCommands(r,mode,off){
    if(y!==cy){lines.push('/shift y '+(y-cy));cy=y}
    if(z!==cz){lines.push('/shift z '+(z-cz));cz=z}
    lines.push('/s '+blockId(list,i));if(list[i+5])lines.push('/param2 '+list[i+5])}}
- else{const[ox,oy,oz]=off; // отрезки одного блока вдоль X
-  for(let y=0;y<Y;y++)for(let z=0;z<Z;z++){let x=0;const b=X*(y+Y*z);
-   while(x<X){const p=grid[x+b];if(p<0){x++;continue}let e=x;while(e+1<X&&grid[e+1+b]===p)e++;
-    lines.push('/fp set1 '+(x+ox)+' '+(y+oy)+' '+(z+oz),'/fp set2 '+(e+ox)+' '+(y+oy)+' '+(z+oz),'/s '+PALETTE[p][0]);x=e+1}}}
+ else{const[ox,oy,oz]=off; // кубоиды: соседние блоки с одним id и поворотом заливаются одной командой
+  const key=new Int16Array(X*Y*Z).fill(-1),kinds=[],seen=new Map();
+  for(let i=0;i<list.length;i+=6){const id=blockId(list,i),p2=list[i+5],s=id+' '+p2;let k=seen.get(s);
+   if(k===undefined){k=kinds.push([id,p2])-1;seen.set(s,k)}key[list[i]+X*(list[i+1]+Y*list[i+2])]=k}
+  const row=(x,e,y,z,k)=>{for(let a=x;a<=e;a++)if(key[a+X*(y+Y*z)]!==k)return false;return true};
+  const layer=(x,e,y,z,f,k)=>{for(let c=z;c<=f;c++)if(!row(x,e,y,c,k))return false;return true};
+  for(let y=0;y<Y;y++)for(let z=0;z<Z;z++)for(let x=0;x<X;x++){const k=key[x+X*(y+Y*z)];if(k<0)continue;
+   let e=x,f=z,g=y;while(e+1<X&&key[e+1+X*(y+Y*z)]===k)e++;
+   while(f+1<Z&&row(x,e,y,f+1,k))f++;
+   while(g+1<Y&&layer(x,e,g+1,z,f,k))g++;
+   for(let b=y;b<=g;b++)for(let c=z;c<=f;c++)key.fill(-1,x+X*(b+Y*c),e+1+X*(b+Y*c));
+   const[id,p2]=kinds[k];
+   lines.push('/fp set1 '+(x+ox)+' '+(y+oy)+' '+(z+oz),'/fp set2 '+(e+ox)+' '+(g+oy)+' '+(f+oz),'/s '+id);
+   if(p2)lines.push('/param2 '+p2)}}
  return lines}
-function chunkLines(lines,mode,cs){ // стандартные команды идут тройками, /param2 не отрываем от /s
- const unit=mode==='short'?1:3,size=Math.max(unit,cs<0?Math.ceil(lines.length/-cs/unit)*unit:Math.floor(cs/unit)*unit),out=[]; // cs<0: число равных частей
- for(let i=0;i<lines.length;){let e=Math.min(lines.length,i+size);while(e<lines.length&&lines[e].startsWith('/param2'))e++;
+function chunkLines(lines,mode,cs){ // части не разрывают группу команд одного кубоида или блока
+ const size=Math.max(4,cs<0?Math.ceil(lines.length/-cs):cs),out=[];
+ const ok=e=>e>=lines.length||(mode==='short'?!lines[e].startsWith('/param2'):lines[e].startsWith('/fp set1'));
+ for(let i=0;i<lines.length;){let e=Math.min(lines.length,i+size);
+  while(!ok(e))cs<0?e++:e--;
   out.push(lines.slice(i,e).join('\n'));i=e}
  return out}
