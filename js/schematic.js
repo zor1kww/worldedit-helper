@@ -96,12 +96,24 @@ async function loadSchematic(f){
   $('est').textContent=s.unknown?'Неизвестных типов (станут камнем): '+s.unknown:'';
   $('res').style.display='none';$('go').disabled=false;resetCam();toast('Схема загружена')
  }catch(e){console.error(e);toast('Не удалось прочитать схему',1)}}
+// Быстрые команды для огромных схем: запоминаем только границы частей, текст части строится по запросу
+function lazyShortChunks(s,cs){
+ const L=s.list,cost=i=>{let n=1+(L[i+5]?1:0);for(let a=0;a<3;a++)if(L[i+a]!==(i?L[i-6+a]:0))n++;return n};
+ let total=0;for(let i=0;i<L.length;i+=6)total+=cost(i);
+ const size=cs<0?Math.ceil(total/-cs):cs,starts=[0];
+ for(let i=0,n=0;i<L.length;i+=6){const c=cost(i);if(n+c>size&&n){starts.push(i);n=0}n+=c}
+ const text=k=>withSchemPalette(()=>{const out=[],end=k+1<starts.length?starts[k+1]:L.length;
+  for(let i=starts[k];i<end;i+=6){
+   for(let a=0;a<3;a++){const d=L[i+a]-(i?L[i-6+a]:0);if(d)out.push('/shift '+'xyz'[a]+' '+d)}
+   out.push('/s '+blockId(L,i));if(L[i+5])out.push('/param2 '+L[i+5])}
+  return out.join('\n')});
+ const parts=[];starts.forEach((_,k)=>Object.defineProperty(parts,k,{get:()=>text(k),enumerable:true}));
+ return{parts,total}}
 function processSchem(){
- let mode=$('mode').value;
- if(mode==='short'&&schem.list.length/6>HUGE){mode='std';$('mode').value=mode;modeUI();toast('Схема огромная: включены стандартные команды',1)}
- const off=[+$('ox').value|0,+$('oy').value|0,+$('oz').value|0];
- const lines=withSchemPalette(()=>buildCommands(schem,mode,off));
- chunks=chunkLines(lines,mode,+$('cs').value);
- const sel=$('part');sel.innerHTML='';chunks.forEach((_,k)=>sel.add(new Option('Часть '+(k+1)+' из '+chunks.length,k)));
- $('info').textContent='Блоков: '+schem.list.length/6+' · команд: '+lines.length+' · частей: '+chunks.length;
+ const mode=$('mode').value,off=[+$('ox').value|0,+$('oy').value|0,+$('oz').value|0],cs=+$('cs').value;
+ let total;
+ if(mode==='short'){const r=lazyShortChunks(schem,cs);chunks=r.parts;total=r.total}
+ else{const lines=withSchemPalette(()=>buildCommands(schem,mode,off));chunks=chunkLines(lines,mode,cs);total=lines.length}
+ const sel=$('part');sel.innerHTML='';for(let k=0;k<chunks.length;k++)sel.add(new Option('Часть '+(k+1)+' из '+chunks.length,k));
+ $('info').textContent='Блоков: '+schem.list.length/6+' · команд: '+total+' · частей: '+chunks.length;
  $('res').style.display='block';show();toast('Готово!')}
