@@ -23,6 +23,7 @@ function showDims(){if(!msize)return;const N=+$('size').value,m=Math.max(msize.x
 function modeUI(){const s=$('mode').value==='short';$('shapebox').style.display=s?'':'none';$('offbox').style.display=s?'none':''}
 function show(){$('out').textContent=chunks[+$('part').value||0]||''}
 async function process(){
+ if(schem)return processSchem();
  const go=$('go');if(!model||go.disabled)return;go.disabled=true;setProg(0);
  await new Promise(r=>setTimeout(r,30)); // даём браузеру отрисовать прогресс до тяжёлой подготовки
  try{
