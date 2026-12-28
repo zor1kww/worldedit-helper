@@ -8,7 +8,7 @@ function readNBT(u8){const d=new DataView(u8.buffer),td=new TextDecoder();let p=
   if(t===7){const n=num(4,'getInt32');return u8.subarray(p,p+=n)}if(t===8)return str();
   if(t===9){const e=num(1,'getUint8'),n=num(4,'getInt32'),a=[];for(let i=0;i<n;i++)a.push(val(e));return a}
   if(t===10){const o={};for(let k;(k=num(1,'getUint8'));){const name=str();o[name]=val(k)}return o}
-  if(t===11||t===12){p+=num(4,'getInt32')*(t===11?4:8);return null}
+  if(t===11||t===12){const n=num(4,'getInt32');p+=n*(t===11?4:8);return null}
   throw new Error('NBT')};
  const t=num(1,'getUint8');str();return val(t)}
 async function gunzip(buf){const u=new Uint8Array(buf);if(u[0]!==31||u[1]!==139)return u;
@@ -29,7 +29,14 @@ function oldName(id,v){
  if(id===159)return COLORS16[v]+'_terracotta';if(id===251)return COLORS16[v]+'_concrete';
  if(id===126)return WOODS[v&7]+'_slab[type='+(v&8?'top':'bottom')+']';
  if(id===43||id===44)return(['smooth_stone','sandstone','oak','cobblestone','brick','stone_brick','nether_brick','quartz'][v&7])+'_slab[type='+(id===43?'double':v&8?'top':'bottom')+']';
- return OLD[id]||'unknown_'+id}
+ if([6,31,32,37,38,39,40,55,59,63,68,69,70,72,75,76,77,143,147,148,166,175,217].includes(id))return'air'; // барьер, растения, таблички, кнопки
+ if(id===160)return COLORS16[v]+'_stained_glass_pane';if(id===171)return COLORS16[v]+'_carpet';if(id===252)return COLORS16[v]+'_concrete_powder';
+ const MORE={96:'oak_trapdoor',99:'brown_mushroom_block',100:'red_mushroom_block',139:'cobblestone_wall',188:'spruce_fence',189:'birch_fence',190:'jungle_fence',191:'dark_oak_fence',192:'acacia_fence',85:'oak_fence',213:'magma_block',214:'nether_wart_block',215:'red_nether_bricks',216:'bone_block',168:'prismarine',169:'sea_lantern',170:'hay_block',174:'packed_ice',79:'ice',87:'netherrack',88:'soul_sand',121:'end_stone',201:'purpur_block',206:'end_stone_bricks'};
+ const DOORS={64:'oak',71:'iron',193:'spruce',194:'birch',195:'jungle',196:'acacia',197:'dark_oak'};
+ if(DOORS[id])return v&8?'air':DOORS[id]+'_door'; // верхняя половина двери не ставится отдельно
+ if(id>=183&&id<=187||id===107)return'oak_fence_gate';
+ Object.assign(MORE,{21:'lapis_ore',26:v&8?'bed':'air',27:'air',54:'chest',56:'diamond_ore',58:'crafting_table',61:'furnace',62:'furnace',65:'ladder',73:'redstone_ore',81:'cactus',83:'sugar_cane',92:'cake',101:'iron_bars',103:'melon',106:'vine',113:'nether_brick_fence',115:'air',116:'enchanting_table',117:'brewing_stand',120:'end_portal_frame',123:'redstone_lamp',124:'redstone_lamp',129:'emerald_ore',130:'ender_chest',131:'air',140:'flower_pot',144:'skull',145:'anvil',152:'redstone_block',154:'hopper',167:'iron_trapdoor',177:'banner',179:'red_sandstone',198:'end_rod',203:'purpur_stairs',205:'purpur_block'});
+ return OLD[id]||MORE[id]||'unknown_'+id}
 
 // "oak_stairs[facing=east,half=top]" -> {id, p2} | null (воздух)
 function convert(full,unknown){
@@ -48,8 +55,8 @@ function convert(full,unknown){
 async function parseSchematic(buf){
  let n=readNBT(await gunzip(buf));n=n.Schematic||n;
  const W=n.Width&0xffff,H=n.Height&0xffff,L=n.Length&0xffff,total=W*H*L;
- if(!total||total>2e7)throw new Error('size');
- let names=[],idx=new Int32Array(total);
+ if(!total||total>1e8)throw new Error('size');
+ let names=[],idx=new Uint16Array(total);
  const pal=n.Palette||(n.Blocks&&n.Blocks.Palette),data=n.BlockData||(n.Blocks&&n.Blocks.Data);
  if(pal){for(const k in pal)names[pal[k]]=k;
   for(let i=0,p=0;i<total;i++){let v=0,s=0,b;do{b=data[p++];v|=(b&127)<<s;s+=7}while(b&128);idx[i]=v}}
@@ -60,11 +67,14 @@ async function parseSchematic(buf){
   if(!ids.has(c.id)){const known=PALETTE.find(e=>e[0]===c.id||c.id.endsWith(e[0].replace(':','_')));
    ids.set(c.id,entries.push([c.id,...(known?known.slice(1,4):[150,150,150]),'sch',0])-1)}
   return[ids.get(c.id),c.p2]});
- const base=PALETTE.length,grid=new Int16Array(total).fill(-1),L6=[]; // grid: x+W*(y+H*z)
+ const base=PALETTE.length,grid=new Int16Array(total).fill(-1);let count=0; // grid: x+W*(y+H*z)
+ for(let i=0;i<total;i++)if(map[idx[i]])count++;
+ const list=new Int16Array(count*6);let o=0;
  for(let y=0;y<H;y++)for(let z=0;z<L;z++)for(let i=0;i<W;i++){const x=(y+z)&1?W-1-i:i,m=map[idx[x+z*W+y*W*L]];
-  if(m){grid[x+W*(y+H*z)]=base+m[0];L6.push(x,y,z,base+m[0],0,m[1])}}
- return{list:new Int16Array(L6),grid,X:W,Y:H,Z:L,entries,unknown:unknown.size}}
+  if(m){grid[x+W*(y+H*z)]=base+m[0];list[o]=x;list[o+1]=y;list[o+2]=z;list[o+3]=base+m[0];list[o+5]=m[1];o+=6}}
+ return{list,grid,X:W,Y:H,Z:L,entries,unknown:unknown.size}}
 
+const HUGE=500000; // больше блоков: быстрые команды не помещаются в память браузера
 // временно добавляет блоки схемы в палитру, чтобы использовать общие preview и buildCommands
 function withSchemPalette(fn){const n=PALETTE.length;PALETTE.push(...schem.entries);try{return fn()}finally{PALETTE.length=n}}
 function lockModelSettings(on){['size','cat','fill','shapes'].forEach(i=>$(i).disabled=on)}
@@ -73,13 +83,17 @@ async function loadSchematic(f){
   if(!s.list.length)return toast('Схема пуста',1);
   if(model){scene.remove(model);model=null}msize=null;schem=s;lockModelSettings(true);
   const k=Math.max(s.X,s.Y,s.Z)/3;
-  withSchemPalette(()=>preview(s.list,new THREE.Vector3(-s.X/2/k,-s.Y/2/k,-s.Z/2/k),k));
+  const st=Math.ceil(s.list.length/6/HUGE);let pv=s.list;
+  if(st>1){pv=new Int16Array(Math.floor(s.list.length/6/st)*6);for(let i=0;i<pv.length;i+=6)pv.set(s.list.subarray(i*st,i*st+6),i)}
+  withSchemPalette(()=>preview(pv,new THREE.Vector3(-s.X/2/k,-s.Y/2/k,-s.Z/2/k),k));
   $('dims').textContent='Схема: '+s.X+' × '+s.Y+' × '+s.Z+', масштаб 1:1';
   $('est').textContent=s.unknown?'Неизвестных типов (станут камнем): '+s.unknown:'';
   $('res').style.display='none';$('go').disabled=false;resetCam();toast('Схема загружена')
  }catch(e){console.error(e);toast('Не удалось прочитать схему',1)}}
 function processSchem(){
- const mode=$('mode').value,off=[+$('ox').value|0,+$('oy').value|0,+$('oz').value|0];
+ let mode=$('mode').value;
+ if(mode==='short'&&schem.list.length/6>HUGE){mode='std';$('mode').value=mode;modeUI();toast('Схема огромная: включены стандартные команды',1)}
+ const off=[+$('ox').value|0,+$('oy').value|0,+$('oz').value|0];
  const lines=withSchemPalette(()=>buildCommands(schem,mode,off));
  chunks=chunkLines(lines,mode,+$('cs').value);
  const sel=$('part');sel.innerHTML='';chunks.forEach((_,k)=>sel.add(new Option('Часть '+(k+1)+' из '+chunks.length,k)));
