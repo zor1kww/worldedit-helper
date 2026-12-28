@@ -78,13 +78,19 @@ const HUGE=500000; // больше блоков: быстрые команды �
 // временно добавляет блоки схемы в палитру, чтобы использовать общие preview и buildCommands
 function withSchemPalette(fn){const n=PALETTE.length;PALETTE.push(...schem.entries);try{return fn()}finally{PALETTE.length=n}}
 function lockModelSettings(on){['size','cat','fill','shapes'].forEach(i=>$(i).disabled=on)}
+// для предпросмотра: только блоки, у которых есть пустой сосед (изнутри остальные всё равно не видны)
+function surfaceOnly({list,grid,X,Y,Z}){const out=new Int16Array(list.length);let n=0;
+ const has=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<X&&y<Y&&z<Z&&grid[x+X*(y+Y*z)]>=0;
+ for(let i=0;i<list.length;i+=6){const x=list[i],y=list[i+1],z=list[i+2];
+  if(has(x-1,y,z)&&has(x+1,y,z)&&has(x,y-1,z)&&has(x,y+1,z)&&has(x,y,z-1)&&has(x,y,z+1))continue;
+  for(let k=0;k<6;k++)out[n++]=list[i+k]}
+ return out.subarray(0,n)}
 async function loadSchematic(f){
  try{toast('Чтение схемы...');const s=await parseSchematic(await f.arrayBuffer());
   if(!s.list.length)return toast('Схема пуста',1);
   if(model){scene.remove(model);model=null}msize=null;schem=s;lockModelSettings(true);
   const k=Math.max(s.X,s.Y,s.Z)/3;
-  const st=Math.ceil(s.list.length/6/HUGE);let pv=s.list;
-  if(st>1){pv=new Int16Array(Math.floor(s.list.length/6/st)*6);for(let i=0;i<pv.length;i+=6)pv.set(s.list.subarray(i*st,i*st+6),i)}
+  const pv=surfaceOnly(s);
   withSchemPalette(()=>preview(pv,new THREE.Vector3(-s.X/2/k,-s.Y/2/k,-s.Z/2/k),k));
   $('dims').textContent='Схема: '+s.X+' × '+s.Y+' × '+s.Z+', масштаб 1:1';
   $('est').textContent=s.unknown?'Неизвестных типов (станут камнем): '+s.unknown:'';
