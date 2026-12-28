@@ -1,0 +1,87 @@
+// Чтение .schem (Sponge v1-v3) и .schematic (MCEdit). Блоки переводятся по BLOCK_MAPPING (block_mapping.js).
+let schem=null;
+function readNBT(u8){const d=new DataView(u8.buffer),td=new TextDecoder();let p=0;
+ const num=(n,f)=>{const v=d[f](p);p+=n;return v},str=()=>{const n=num(2,'getUint16');return td.decode(u8.subarray(p,p+=n))};
+ const val=t=>{
+  if(t===1)return num(1,'getInt8');if(t===2)return num(2,'getInt16');if(t===3)return num(4,'getInt32');
+  if(t===4){p+=8;return 0}if(t===5)return num(4,'getFloat32');if(t===6)return num(8,'getFloat64');
+  if(t===7){const n=num(4,'getInt32');return u8.subarray(p,p+=n)}if(t===8)return str();
+  if(t===9){const e=num(1,'getUint8'),n=num(4,'getInt32'),a=[];for(let i=0;i<n;i++)a.push(val(e));return a}
+  if(t===10){const o={};for(let k;(k=num(1,'getUint8'));){const name=str();o[name]=val(k)}return o}
+  if(t===11||t===12){p+=num(4,'getInt32')*(t===11?4:8);return null}
+  throw new Error('NBT')};
+ const t=num(1,'getUint8');str();return val(t)}
+async function gunzip(buf){const u=new Uint8Array(buf);if(u[0]!==31||u[1]!==139)return u;
+ return new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())}
+
+// старые числовые id (.schematic)
+const COLORS16='white orange magenta light_blue yellow lime pink gray light_gray cyan purple blue brown green red black'.split(' ');
+const WOODS='oak spruce birch jungle acacia dark_oak'.split(' ');
+const OLD={1:'stone',2:'grass_block',3:'dirt',4:'cobblestone',7:'bedrock',8:'water',9:'water',10:'lava',11:'lava',12:'sand',13:'gravel',14:'gold_ore',15:'iron_ore',16:'coal_ore',20:'glass',24:'sandstone',41:'gold_block',42:'iron_block',45:'bricks',47:'bookshelf',48:'mossy_cobblestone',49:'obsidian',50:'torch',57:'diamond_block',80:'snow_block',82:'clay',89:'glowstone',98:'stone_bricks',102:'glass_pane',112:'nether_bricks',133:'emerald_block',155:'quartz_block',172:'terracotta',173:'coal_block'};
+const OLD_STAIRS={53:'oak',67:'cobblestone',108:'brick',109:'stone_brick',114:'nether_brick',128:'sandstone',134:'spruce',135:'birch',136:'jungle',156:'quartz',163:'acacia',164:'dark_oak'};
+function oldName(id,v){
+ if(id===0)return'air';
+ if(OLD_STAIRS[id])return OLD_STAIRS[id]+'_stairs[facing='+['east','west','south','north'][v&3]+',half='+(v&4?'top':'bottom')+']';
+ if(id===5||id===125)return WOODS[v&7]+'_planks';
+ if(id===17||id===162)return WOODS[(v&3)+(id===162?4:0)]+'_log';
+ if(id===18||id===161)return WOODS[(v&3)+(id===161?4:0)]+'_leaves';
+ if(id===35)return COLORS16[v]+'_wool';if(id===95)return COLORS16[v]+'_stained_glass';
+ if(id===159)return COLORS16[v]+'_terracotta';if(id===251)return COLORS16[v]+'_concrete';
+ if(id===126)return WOODS[v&7]+'_slab[type='+(v&8?'top':'bottom')+']';
+ if(id===43||id===44)return(['smooth_stone','sandstone','oak','cobblestone','brick','stone_brick','nether_brick','quartz'][v&7])+'_slab[type='+(id===43?'double':v&8?'top':'bottom')+']';
+ return OLD[id]||'unknown_'+id}
+
+// "oak_stairs[facing=east,half=top]" -> {id, p2} | null (воздух)
+function convert(full,unknown){
+ const[raw,st='']=full.replace(/\]$/,'').split('['),name=raw.includes(':')?raw:'minecraft:'+raw;
+ if(/:(cave_|void_)?air$/.test(name))return null;
+ const s=Object.fromEntries(st.split(',').map(x=>x.split('='))),shape=(name.match(/_(stairs|slab)$/)||[])[1];
+ let id=BLOCK_MAPPING[name],p2=0;if(id===null)return null;
+ if(shape){
+  if(shape==='stairs')p2=({north:2,south:0,east:1,west:3}[s.facing]||0)+(s.half==='top'?20:0);
+  else if(s.type==='top')p2=20;
+  if(!id||!id.startsWith('stairs:')){const b=name.slice(0,-shape.length-1),base=['','_planks','s','_block'].map(e=>BLOCK_MAPPING[b+e]).find(Boolean);
+   if(base)id=s.type==='double'?base:'stairs:'+(shape==='stairs'?'stair_':'slab_')+base.replace(':','_')}}
+ if(!id){unknown.add(name);id='default:stone'}
+ return{id,p2}}
+
+async function parseSchematic(buf){
+ let n=readNBT(await gunzip(buf));n=n.Schematic||n;
+ const W=n.Width&0xffff,H=n.Height&0xffff,L=n.Length&0xffff,total=W*H*L;
+ if(!total||total>2e7)throw new Error('size');
+ let names=[],idx=new Int32Array(total);
+ const pal=n.Palette||(n.Blocks&&n.Blocks.Palette),data=n.BlockData||(n.Blocks&&n.Blocks.Data);
+ if(pal){for(const k in pal)names[pal[k]]=k;
+  for(let i=0,p=0;i<total;i++){let v=0,s=0,b;do{b=data[p++];v|=(b&127)<<s;s+=7}while(b&128);idx[i]=v}}
+ else{const seen=new Map();
+  for(let i=0;i<total;i++){const key=(n.Blocks[i]&255)*16+(n.Data[i]&15);let k=seen.get(key);
+   if(k===undefined){k=names.push(oldName(key>>4,key&15))-1;seen.set(key,k)}idx[i]=k}}
+ const unknown=new Set(),entries=[],ids=new Map(),map=names.map(nm=>{const c=convert(nm,unknown);if(!c)return null;
+  if(!ids.has(c.id)){const known=PALETTE.find(e=>e[0]===c.id||c.id.endsWith(e[0].replace(':','_')));
+   ids.set(c.id,entries.push([c.id,...(known?known.slice(1,4):[150,150,150]),'sch',0])-1)}
+  return[ids.get(c.id),c.p2]});
+ const base=PALETTE.length,grid=new Int16Array(total).fill(-1),L6=[]; // grid: x+W*(y+H*z)
+ for(let y=0;y<H;y++)for(let z=0;z<L;z++)for(let i=0;i<W;i++){const x=(y+z)&1?W-1-i:i,m=map[idx[x+z*W+y*W*L]];
+  if(m){grid[x+W*(y+H*z)]=base+m[0];L6.push(x,y,z,base+m[0],0,m[1])}}
+ return{list:new Int16Array(L6),grid,X:W,Y:H,Z:L,entries,unknown:unknown.size}}
+
+// временно добавляет блоки схемы в палитру, чтобы использовать общие preview и buildCommands
+function withSchemPalette(fn){const n=PALETTE.length;PALETTE.push(...schem.entries);try{return fn()}finally{PALETTE.length=n}}
+function lockModelSettings(on){['size','cat','fill','shapes'].forEach(i=>$(i).disabled=on)}
+async function loadSchematic(f){
+ try{toast('Чтение схемы...');const s=await parseSchematic(await f.arrayBuffer());
+  if(!s.list.length)return toast('Схема пуста',1);
+  if(model){scene.remove(model);model=null}msize=null;schem=s;lockModelSettings(true);
+  const k=Math.max(s.X,s.Y,s.Z)/3;
+  withSchemPalette(()=>preview(s.list,new THREE.Vector3(-s.X/2/k,-s.Y/2/k,-s.Z/2/k),k));
+  $('dims').textContent='Схема: '+s.X+' × '+s.Y+' × '+s.Z+', масштаб 1:1';
+  $('est').textContent=s.unknown?'Неизвестных типов (станут камнем): '+s.unknown:'';
+  $('res').style.display='none';$('go').disabled=false;resetCam();toast('Схема загружена')
+ }catch(e){console.error(e);toast('Не удалось прочитать схему',1)}}
+function processSchem(){
+ const mode=$('mode').value,off=[+$('ox').value|0,+$('oy').value|0,+$('oz').value|0];
+ const lines=withSchemPalette(()=>buildCommands(schem,mode,off));
+ chunks=chunkLines(lines,mode,+$('cs').value);
+ const sel=$('part');sel.innerHTML='';chunks.forEach((_,k)=>sel.add(new Option('Часть '+(k+1)+' из '+chunks.length,k)));
+ $('info').textContent='Блоков: '+schem.list.length/6+' · команд: '+lines.length+' · частей: '+chunks.length;
+ $('res').style.display='block';show();toast('Готово!')}
