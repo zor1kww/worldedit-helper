@@ -8,13 +8,13 @@ async function saveParts(){
  try{const db=await idb(),n=chunks.length;await tx(db,'readwrite',s=>s.clear());
   for(let k=0;k<n;k++){const text=chunks[k];await tx(db,'readwrite',s=>s.put(text,k));
    if(k%5===0){setProg(k/n);await new Promise(r=>setTimeout(r))}}
-  await tx(db,'readwrite',s=>s.put({n,info:$('info').textContent},'meta'));
+  await tx(db,'readwrite',s=>s.put({n,info:$('info').textContent,labels:[...$('part').options].map(o=>o.textContent)},'meta'));
   localStorage.setItem('we-part','0');location.reload() // перезагрузка освобождает память от схемы
  }catch(e){console.error(e);toast('Не удалось сохранить: мало места?',1);b.disabled=false;setProg(-1)}}
 async function restoreParts(){
  const db=await idb(),meta=await tx(db,'readonly',s=>s.get('meta'));if(!meta)return;
  let cur='';const sel=$('part');
- for(let k=0;k<meta.n;k++)sel.add(new Option('Часть '+(k+1)+' из '+meta.n,k));
+ for(let k=0;k<meta.n;k++)sel.add(new Option(meta.labels?.[k]||'Часть '+(k+1)+' из '+meta.n,k));
  sel.value=Math.min(+localStorage.getItem('we-part')||0,meta.n-1);
  const open=async()=>{cur='';const k=+sel.value;localStorage.setItem('we-part',k);
   const t=await tx(db,'readonly',s=>s.get(k));if(k!==+sel.value)return;cur=t;
