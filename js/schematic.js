@@ -120,7 +120,7 @@ function processSchem(){
  const mode=$('mode').value,off=[+$('ox').value|0,+$('oy').value|0,+$('oz').value|0],cs=+$('cs').value;
  let total;
  if(mode==='short'){const r=lazyShortChunks(schem,cs);chunks=r.parts;total=r.total}
- else{const lines=withSchemPalette(()=>buildCommands(schem,mode,off));chunks=chunkLines(lines,mode,cs);total=lines.length}
+ else{const lines=withSchemPalette(()=>buildCommands(schem,mode,off,$('absorb').checked));chunks=chunkLines(lines,mode,cs);total=lines.length}
  const sel=$('part');sel.innerHTML='';for(let k=0;k<chunks.length;k++)sel.add(new Option('Часть '+(k+1)+' из '+chunks.length,k));
  $('info').textContent='Блоков: '+schem.list.length/6+' · команд: '+total+' · частей: '+chunks.length;
  $('res').style.display='block';show();toast('Готово!')}
