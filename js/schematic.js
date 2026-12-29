@@ -204,8 +204,8 @@ function buildStructure(W,H,L,names,idx,hasStates){
 
 const HUGE=500000; // больше блоков: быстрые команды не помещаются в память браузера
 // временно добавляет блоки схемы в палитру, чтобы использовать общие preview и buildCommands
-function withSchemPalette(fn){const n=PALETTE.length;PALETTE.push(...schem.entries);try{return fn()}finally{PALETTE.length=n}}
-function lockModelSettings(on){['size','cat','fill','shapes'].forEach(i=>$(i).disabled=on)}
+function withSchemPalette(fn){const n=PALETTE.length;if(schem)PALETTE.push(...schem.entries);try{return fn()}finally{PALETTE.length=n}}
+function lockModelSettings(on){['size','cat','fill','shapes'].forEach(i=>$(i).disabled=on);$('crop').style.display=on?'':'none'}
 // для предпросмотра: только блоки, у которых есть пустой сосед (изнутри остальные всё равно не видны)
 function surfaceOnly({list,grid,X,Y,Z}){const out=new Int16Array(list.length);let n=0;
  const has=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<X&&y<Y&&z<Z&&grid[x+X*(y+Y*z)]>=0;
@@ -213,17 +213,54 @@ function surfaceOnly({list,grid,X,Y,Z}){const out=new Int16Array(list.length);le
   if(has(x-1,y,z)&&has(x+1,y,z)&&has(x,y-1,z)&&has(x,y+1,z)&&has(x,y,z-1)&&has(x,y,z+1))continue;
   for(let k=0;k<6;k++)out[n++]=list[i+k]}
  return out.subarray(0,n)}
+// Вырезает кусок. Границы как в предпросмотре, с 1 и включительно; Z внутри списка перевёрнут (координаты игры)
+function cropStructure(s,[x1,x2,y1,y2,z1,z2]){
+ const x0=x1-1,y0=y1-1,z0=s.Z-z2,X=x2-x1+1,Y=y2-y1+1,Z=z2-z1+1,L=s.list,
+  inside=i=>{const x=L[i]-x0,y=L[i+1]-y0,z=L[i+2]-z0;return x>=0&&y>=0&&z>=0&&x<X&&y<Y&&z<Z};
+ let n=0;for(let i=0;i<L.length;i+=6)if(inside(i))n++;
+ const list=new Int16Array(n*6),grid=new Int16Array(X*Y*Z).fill(-1);let o=0;
+ for(let i=0;i<L.length;i+=6)if(inside(i)){const x=L[i]-x0,y=L[i+1]-y0,z=L[i+2]-z0;
+  list.set([x,y,z,L[i+3],L[i+4],L[i+5]],o);o+=6;grid[x+X*(y+Y*z)]=L[i+3]}
+ return{...s,list,grid,X,Y,Z,shift:[x0,y0,z0]}}
+// поворот на 90° по часовой стрелке, если смотреть сверху в игре: +Z -> +X
+function turnParam2(id,p){
+ if(/^default:(torch|ladder)/.test(id))return{4:2,2:5,5:3,3:4}[p]??p; // wallmounted
+ if(p<4)return(p+1)%4;                      // обычный facedir
+ if(p>=20)return 20+(p-20+3)%4;             // перевёрнутые крутятся в обратную сторону
+ return p===4?12:p===12?4:p}                // брёвна: ось Z <-> ось X
+function rotateStructure(s){
+ const{X,Y,Z,list:L,entries}=s,base=PALETTE.length,at=new Int32Array(X*Y*Z).fill(-1),list=new Int16Array(L.length),grid=new Int16Array(X*Y*Z).fill(-1);
+ for(let i=0;i<L.length;i+=6)at[L[i+2]+Z*(L[i+1]+Y*(X-1-L[i]))]=i; // новые x=z, z=X-1-x, ширина Z, длина X
+ let o=0;
+ for(let y=0;y<Y;y++)for(let z=0;z<X;z++)for(let i=0;i<Z;i++){const x=(y+z)&1?Z-1-i:i,a=at[x+Z*(y+Y*z)];if(a<0)continue;
+  const id=entries[L[a+3]-base][0];
+  list.set([x,y,z,L[a+3],L[a+4],turnParam2(id,L[a+5])],o);o+=6;grid[x+Z*(y+Y*z)]=L[a+3]}
+ return{...s,list,grid,X:Z,Z:X,turned:true}}
+let whole=null; // вся постройка; schem — выбранная часть
+const CROP=['x1','x2','y1','y2','z1','z2'];
+function showStructure(s){schem=s;
+ const k=Math.max(s.X,s.Y,s.Z)/3,pv=surfaceOnly(s);
+ for(let i=2;i<pv.length;i+=6)pv[i]=s.Z-1-pv[i]; // предпросмотр показываем как в Minecraft
+ withSchemPalette(()=>preview(pv,new THREE.Vector3(-s.X/2/k,-s.Y/2/k,-s.Z/2/k),k));
+ const[a,b,c]=s.shift||[0,0,0];
+ $('dims').textContent='Схема: '+s.X+' × '+s.Y+' × '+s.Z+', блоков: '+s.list.length/6+((a||b||c)&&!s.turned?' · чтобы куски стыковались, прибавьте к координатам X +'+a+', Y +'+b+', Z +'+c:'');
+ $('res').style.display='none';chunks=[];$('go').disabled=false;resetCam()}
+function applyCrop(){
+ const max=[whole.X,whole.X,whole.Y,whole.Y,whole.Z,whole.Z],v=CROP.map((id,i)=>Math.min(max[i],Math.max(1,$(id).value|0||(i%2?max[i]:1))));
+ for(let i=0;i<6;i+=2)if(v[i]>v[i+1])[v[i],v[i+1]]=[v[i+1],v[i]];
+ CROP.forEach((id,i)=>$(id).value=v[i]);
+ const full=v.every((n,i)=>n===(i%2?max[i]:1)),s=full?whole:cropStructure(whole,v);
+ if(!s.list.length)return toast('В этой части нет блоков',1);
+ let r=s;for(let i=0;i<+$('turn').value;i++)r=rotateStructure(r);
+ showStructure(r)}
+function resetCrop(){$('turn').value=0;[whole.X,whole.Y,whole.Z].forEach((n,i)=>{$(CROP[i*2]).value=1;$(CROP[i*2+1]).value=n});showStructure(whole)}
 async function loadSchematic(f){
  try{toast('Чтение схемы...');const s=await parseSchematic(await f.arrayBuffer());
   if(!s.list.length)return toast('Схема пуста',1);
-  if(model){scene.remove(model);model=null}msize=null;schem=s;lockModelSettings(true);
-  const k=Math.max(s.X,s.Y,s.Z)/3;
-  const pv=surfaceOnly(s);
-  for(let i=2;i<pv.length;i+=6)pv[i]=s.Z-1-pv[i]; // предпросмотр показываем как в Minecraft
-  withSchemPalette(()=>preview(pv,new THREE.Vector3(-s.X/2/k,-s.Y/2/k,-s.Z/2/k),k));
-  $('dims').textContent='Схема: '+s.X+' × '+s.Y+' × '+s.Z+', масштаб 1:1';
+  if(model){scene.remove(model);model=null}msize=null;whole=s;lockModelSettings(true);
+  [...CROP,'turn'].forEach(id=>$(id).onchange=applyCrop);$('cropreset').onclick=resetCrop;resetCrop();
   $('est').textContent=s.unknown?'Неизвестных типов (станут камнем): '+s.unknown:'';
-  $('res').style.display='none';$('go').disabled=false;resetCam();toast('Схема загружена')
+  toast('Схема загружена')
  }catch(e){console.error(e);toast(/[а-я]/i.test(e.message)?e.message:'Не удалось прочитать схему',1)}}
 // Быстрые команды для огромных схем: запоминаем только границы частей, текст части строится по запросу
 function lazyShortChunks(s,cs){
