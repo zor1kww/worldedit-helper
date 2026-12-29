@@ -13,5 +13,5 @@ function applyShapes(r){
   for(const[dx,dz,p]of SHAPE_DIRS)if(has(x+dx,y,z+dz)){sides++;if(has(x+dx,y+1,z+dz)){ups++;p2=p}}
   if(!sides)v[4]=2;else if(ups===1){v[4]=1;v[5]=p2}}}
 // id блока с учётом формы: 0 — полный, 1 — ступень, 2 — плита
-function blockId(v){const id=PALETTE[v[3]][0],k=v[4]||0;
+function blockId(v,i=0){const id=PALETTE[v[i+3]][0],k=v[i+4]||0;
  return k===1?'stairs:stair_'+id.replace(':','_'):k===2?'stairs:slab_'+id.replace(':','_'):id}
