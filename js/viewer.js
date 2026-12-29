@@ -17,7 +17,7 @@ function setup(obj){if(model)scene.remove(model);if(vox){scene.remove(vox);vox.g
  $('go').disabled=false;$('res').style.display='none';showBlocks(false);showDims();resetCam()}
 function load(f){if(!f)return;toast('Загрузка файла...');const url=URL.createObjectURL(f),ext=f.name.split('.').pop().toLowerCase(),
  ok=o=>{URL.revokeObjectURL(url);setup(o);toast('Файл загружен')},er=()=>{URL.revokeObjectURL(url);toast('Ошибка чтения файла',1)};
- if(ext==='schem'||ext==='schematic'){URL.revokeObjectURL(url);return loadSchematic(f)}
+ if(ext==='schem'||ext==='schematic'||ext==='zip'){URL.revokeObjectURL(url);return loadSchematic(f)}
  if(ext==='obj')new THREE.OBJLoader().load(url,ok,null,er);
  else if(ext==='glb'||ext==='gltf')new THREE.GLTFLoader().load(url,g=>ok(g.scene),null,er);
  else if(ext==='stl')new THREE.STLLoader().load(url,g=>{g.center();ok(new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x888888})))},null,er);
