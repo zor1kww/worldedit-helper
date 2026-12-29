@@ -8,7 +8,8 @@ function readNBT(u8){const d=new DataView(u8.buffer),td=new TextDecoder();let p=
   if(t===7){const n=num(4,'getInt32');return u8.subarray(p,p+=n)}if(t===8)return str();
   if(t===9){const e=num(1,'getUint8'),n=num(4,'getInt32'),a=[];for(let i=0;i<n;i++)a.push(val(e));return a}
   if(t===10){const o={};for(let k;(k=num(1,'getUint8'));){const name=str();o[name]=val(k)}return o}
-  if(t===11||t===12){const n=num(4,'getInt32');p+=n*(t===11?4:8);return null}
+  if(t===11){const n=num(4,'getInt32');p+=n*4;return null}
+  if(t===12){const n=num(4,'getInt32');return u8.subarray(p,p+=n*8)}
   throw new Error('NBT')};
  const t=num(1,'getUint8');str();return val(t)}
 async function gunzip(buf){const u=new Uint8Array(buf);if(u[0]!==31||u[1]!==139)return u;
@@ -21,6 +22,13 @@ const OLD={1:'stone',2:'grass_block',3:'dirt',4:'cobblestone',7:'bedrock',8:'wat
 const OLD_STAIRS={53:'oak',67:'cobblestone',108:'brick',109:'stone_brick',114:'nether_brick',128:'sandstone',134:'spruce',135:'birch',136:'jungle',156:'quartz',163:'acacia',164:'dark_oak',180:'red_sandstone'};
 function oldName(id,v){
  if(id===0)return'air';
+ if(id===1&&v)return['stone','granite','polished_granite','diorite','polished_diorite','andesite','polished_andesite'][v]||'stone';
+ if(id===3&&v)return v===2?'podzol':'coarse_dirt';if(id===12&&v===1)return'red_sand';
+ if(id===24&&v)return(v===1?'chiseled':'smooth')+'_sandstone';if(id===179&&v)return(v===1?'chiseled':'smooth')+'_red_sandstone';
+ if(id===98&&v)return['','mossy_','cracked_','chiseled_'][v]+'stone_bricks';if(id===168&&v)return v===1?'prismarine_bricks':'dark_prismarine';
+ if(id>=219&&id<=234)return COLORS16[id-219]+'_shulker_box';if(id>=235&&id<=250)return COLORS16[id-235]+'_glazed_terracotta';
+ const REST={19:'sponge',22:'lapis_block',23:'dispenser',25:'note_block',29:'sticky_piston',30:'cobweb',33:'piston',34:'air',36:'air',46:'tnt',51:'air',52:'spawner',60:'farmland',66:'air',78:'air',84:'jukebox',90:'air',93:'air',94:'air',97:'infested_stone',104:'air',105:'air',110:'mycelium',111:'air',118:'cauldron',119:'air',122:'dragon_egg',127:'air',132:'air',137:'air',28:'air',74:'redstone_ore',138:'beacon',141:'air',142:'air',149:'air',150:'air',151:'daylight_table',153:'nether_quartz_ore',157:'air',158:'dropper',165:'slime_block',176:'air',178:'daylight_table',199:'air',200:'air',202:'purpur_pillar',204:'purpur_block',207:'air',208:'grass_path',209:'air',210:'air',211:'air',212:'ice',218:'observer',253:'air',254:'air',255:'air'};
+ if(REST[id])return REST[id];
  const DIR4=['south','west','north','east'],CH={2:'north',3:'south',4:'west',5:'east'};
  const GATES={107:'oak',183:'spruce',184:'birch',185:'jungle',186:'dark_oak',187:'acacia'};
  if(GATES[id])return GATES[id]+'_fence_gate[facing='+DIR4[v&3]+',open='+!!(v&4)+']';
@@ -50,19 +58,74 @@ function oldName(id,v){
  Object.assign(MORE,{21:'lapis_ore',26:v&8?'bed':'air',27:'air',54:'chest',56:'diamond_ore',58:'crafting_table',61:'furnace',62:'furnace',65:'ladder',73:'redstone_ore',81:'cactus',83:'sugar_cane',92:'cake',101:'iron_bars',103:'melon',106:'vine',113:'nether_brick_fence',115:'air',116:'enchanting_table',117:'brewing_stand',120:'end_portal_frame',123:'redstone_lamp',124:'redstone_lamp',129:'emerald_ore',130:'ender_chest',131:'air',140:'flower_pot',144:'skull',145:'anvil',152:'redstone_block',154:'hopper',167:'iron_trapdoor',177:'banner',179:'red_sandstone',198:'end_rod',203:'purpur_stairs',205:'purpur_block'});
  return OLD[id]||MORE[id]||'unknown_'+id}
 
+// ---- Замены для блоков, которых нет в BLOCK_MAPPING (чтобы они не становились камнем) ----
+const STAIRABLE=new Set("amethyst_geode_amethyst amethyst_geode_amethyst_block amethyst_geode_amethyst_brick amethyst_geode_basalt amethyst_geode_basalt_block amethyst_geode_basalt_brick amethyst_geode_calcite amethyst_geode_calcite_block amethyst_geode_calcite_brick amethyst_geode_smoother_basalt autumn_acacia_bush_leaves autumn_acacia_leaves autumn_apple_leaves autumn_birch_leaves autumn_dirt_with_grass beach_biome_palm_leaves beach_biome_palm_tree bees_honeycomb_block charoite_block concrete_concrete concrete_concrete_black concrete_concrete_blue concrete_concrete_brown concrete_concrete_cyan concrete_concrete_dark_green concrete_concrete_dark_grey concrete_concrete_green concrete_concrete_grey concrete_concrete_magenta concrete_concrete_orange concrete_concrete_pink concrete_concrete_red concrete_concrete_violet concrete_concrete_white concrete_concrete_yellow default_acacia_bush_leaves default_acacia_leaves default_acacia_tree default_acacia_wood default_birch_leaves default_birch_tree default_birch_wood default_blueberry_bush_leaves default_brick default_brick_color default_brick_dark default_brick_light default_brick_snow default_bush_leaves default_clay default_coalblock default_cobble default_diamondblock default_dirt default_dirt_with_dry_grass default_dirt_with_grass default_dirt_with_snow default_emeraldblock default_extended_copperblock default_glowstone default_goldblock default_gravel default_hardened_clay default_ice default_jungleleaves default_jungletree default_junglewood default_leaves default_mandarin_bush_leaves default_mossycobble default_obsidian default_packedice default_pine_bush_needles default_pine_needles default_pine_tree default_pine_wood default_quartz_block default_quartz_chiseled default_quartz_ore default_quartz_pillar default_redsand default_redsandstone default_redsandstonecarved default_redsandstonesmooth default_rubyblock default_sand default_sandstone default_sandstonecarved default_sandstonesmooth default_snowblock default_steelblock default_stone default_stonebrick default_stonebrickcarved default_stonebrickcracked default_stonebrickmossy default_tree default_wood farming_straw hardened_clay_black hardened_clay_blue hardened_clay_brown hardened_clay_carved_black hardened_clay_carved_blue hardened_clay_carved_brown hardened_clay_carved_cyan hardened_clay_carved_dark_green hardened_clay_carved_dark_grey hardened_clay_carved_green hardened_clay_carved_grey hardened_clay_carved_magenta hardened_clay_carved_orange hardened_clay_carved_pink hardened_clay_carved_red hardened_clay_carved_violet hardened_clay_carved_white hardened_clay_carved_yellow hardened_clay_cracked_black hardened_clay_cracked_blue hardened_clay_cracked_brown hardened_clay_cracked_cyan hardened_clay_cracked_dark_green hardened_clay_cracked_dark_grey hardened_clay_cracked_green hardened_clay_cracked_grey hardened_clay_cracked_magenta hardened_clay_cracked_orange hardened_clay_cracked_pink hardened_clay_cracked_red hardened_clay_cracked_violet hardened_clay_cracked_white hardened_clay_cracked_yellow hardened_clay_cyan hardened_clay_dark_green hardened_clay_dark_grey hardened_clay_green hardened_clay_grey hardened_clay_magenta hardened_clay_orange hardened_clay_pink hardened_clay_red hardened_clay_terracotta_black hardened_clay_terracotta_blue hardened_clay_terracotta_brown hardened_clay_terracotta_cyan hardened_clay_terracotta_dark_green hardened_clay_terracotta_dark_grey hardened_clay_terracotta_green hardened_clay_terracotta_grey hardened_clay_terracotta_magenta hardened_clay_terracotta_orange hardened_clay_terracotta_pink hardened_clay_terracotta_red hardened_clay_terracotta_violet hardened_clay_terracotta_white hardened_clay_terracotta_yellow hardened_clay_violet hardened_clay_white hardened_clay_yellow mobs_animals_cheeseblock mushroom_caves_dirt mushroom_caves_dirt_with_grass mushroom_caves_glowing_mushroom_cap mushroom_caves_glowing_mushroom_skirt mushroom_caves_glowing_mushroom_stem mushroom_caves_stone mushroom_forest_cap_brown mushroom_forest_cap_red mushroom_forest_dirt_with_mushroom_grass mushroom_forest_mycelium_dirt mushroom_forest_mycelium_dirt_with_grass mushroom_forest_skirt_red mushroom_forest_stem_brown mushroom_forest_stem_red ocean_coral_blue_heliopora_block ocean_coral_blue_tubular_block ocean_coral_pink_acropora_block ocean_coral_red_rubrum_block ocean_coral_yellow_fiery_block pink_biome_cherry_blossom_leaves pink_biome_cherry_blossom_tree pink_biome_cherry_blossom_wood pink_biome_dirt_with_pink_grass pink_biome_pink_bush_leaves quartz_quartz_block_black quartz_quartz_block_blue quartz_quartz_block_green quartz_quartz_block_grey quartz_quartz_block_pink quartz_quartz_block_violet quartz_quartz_block_yellow quartz_quartz_brick quartz_quartz_brick_black quartz_quartz_brick_blue quartz_quartz_brick_green quartz_quartz_brick_grey quartz_quartz_brick_pink quartz_quartz_brick_violet quartz_quartz_brick_yellow quartz_quartz_chiseled_black quartz_quartz_chiseled_blue quartz_quartz_chiseled_green quartz_quartz_chiseled_grey quartz_quartz_chiseled_pink quartz_quartz_chiseled_violet quartz_quartz_chiseled_yellow quartz_quartz_pillar_black quartz_quartz_pillar_blue quartz_quartz_pillar_green quartz_quartz_pillar_grey quartz_quartz_pillar_pink quartz_quartz_pillar_violet quartz_quartz_pillar_yellow ruby_mods_ruby_ore sapphire_sapphire_block sapphire_stone_with_sapphire stained_glass_arch stained_glass_grid stained_glass_honeycomb stained_glass_lattice stained_glass_spiral stained_glass_sunburst stripped_wood_acacia stripped_wood_apple stripped_wood_birch stripped_wood_cherry_blossom stripped_wood_junglewood stripped_wood_pine swamp_biome_dirt_with_swamp_grass water_plants_bamboo_wood wool_black wool_blue wool_brown wool_cyan wool_dark_green wool_dark_grey wool_green wool_grey wool_magenta wool_orange wool_pink wool_red wool_violet wool_white wool_yellow".split(' ')); // ноды, у которых есть ступени и плиты (по дампу)
+const DYE={white:'white',orange:'orange',magenta:'magenta',light_blue:'cyan',yellow:'yellow',lime:'green',pink:'pink',gray:'dark_grey',light_gray:'grey',cyan:'cyan',purple:'violet',blue:'blue',brown:'brown',green:'dark_green',red:'red',black:'black'};
+const WOOD={dark_oak:['default:junglewood','default:jungletree','stripped_wood:junglewood'],pale_oak:['default:birch_wood','default:birch_tree','stripped_wood:birch'],oak:['default:wood','default:tree','stripped_wood:apple'],spruce:['default:pine_wood','default:pine_tree','stripped_wood:pine'],birch:['default:birch_wood','default:birch_tree','stripped_wood:birch'],jungle:['default:junglewood','default:jungletree','stripped_wood:junglewood'],acacia:['default:acacia_wood','default:acacia_tree','stripped_wood:acacia'],mangrove:['default:acacia_wood','default:acacia_tree','stripped_wood:acacia'],cherry:['pink_biome:cherry_blossom_wood','pink_biome:cherry_blossom_tree','stripped_wood:cherry_blossom'],crimson:['hardened_clay:red','hardened_clay:red','hardened_clay:red'],warped:['hardened_clay:cyan','hardened_clay:cyan','hardened_clay:cyan'],bamboo:['water_plants:bamboo_wood','water_plants:bamboo_wood','water_plants:bamboo_wood']};
+// мелочь, которую лучше не ставить совсем
+const SKIP=/(^barrier$|_sapling|_button|_pressure_plate|_sign|_candle|^candle|_coral$|_coral_fan|_coral_wall_fan|rail$|redstone_wire|repeater|comparator|tripwire|lever|^fire$|soul_fire|portal|^string$|flower|tulip|orchid|allium|bluet|daisy|dandelion|poppy|cornflower|lily|lilac|peony|rose_bush|^fern|large_fern|tall_grass|short_grass|^grass$|seagrass|^kelp|dead_bush|_roots$|_fungus$|vines_plant|^wheat$|carrots|potatoes|beetroots|_stem$(?<!mushroom_stem)|moving_piston|piston_head|^light$|structure_void|command_block|jigsaw|^air$|sculk_vein|glow_lichen|pointed_dripstone|amethyst_(cluster|bud)|_head$|_skull$)/;
+const RULES=[ // порядок важен: первое совпадение выигрывает
+ [/deepslate_(coal|iron|gold|diamond|emerald)_ore/,m=>'default:stone_with_'+m[1]],
+ [/(deepslate_(brick|tile)|cracked_deepslate|chiseled_deepslate)/,'amethyst_geode:basalt_brick'],[/polished_deepslate/,'amethyst_geode:smoother_basalt'],[/deepslate/,'amethyst_geode:basalt'],
+ [/(polished|smooth)_basalt/,'amethyst_geode:smoother_basalt'],[/basalt/,'amethyst_geode:basalt'],
+ [/blackstone_brick|polished_blackstone/,'concrete:cement_black'],[/blackstone/,'concrete:concrete_black'],
+ [/polished_diorite/,'amethyst_geode:calcite_block'],[/diorite|calcite/,'amethyst_geode:calcite'],[/granite/,'default:hardened_clay'],
+ [/andesite|tuff/,'concrete:cement_grey'],[/dripstone/,'hardened_clay:brown'],
+ [/oxidized.*copper/,'hardened_clay:cyan'],[/weathered.*copper/,'hardened_clay:dark_green'],[/exposed.*copper/,'hardened_clay:orange'],[/copper_ore/,'default_extended:stone_with_copper'],[/copper/,'default_extended:copperblock'],
+ [/dark_prismarine/,'hardened_clay:dark_green'],[/prismarine/,'hardened_clay:cyan'],[/purpur/,'wool:violet'],[/end_stone/,'default:sandstone'],
+ [/emerald_ore/,'default:stone_with_emerald'],[/lapis_ore/,'default:stone_with_bluestone'],[/redstone_ore/,'default:stone_with_bluestone'],
+ [/resin/,'hardened_clay:orange'],[/blue_ice/,'default:packedice'],[/magma/,'hardened_clay:red'],[/bone_block/,'default:quartz_block'],[/dried_kelp/,'wool:dark_green'],[/ancient_debris|netherite/,'concrete:concrete_brown'],
+ [/lodestone/,'default:stonebrickcarved'],[/^target$/,'wool:white'],[/raw_iron/,'default:steelblock'],[/raw_gold/,'default:goldblock'],[/chiseled_bookshelf/,'shelf:bookshelf'],[/scaffolding/,'default:wood'],
+ [/quartz/,'default:quartz_block'],[/red_sandstone/,'default:redsandstone'],[/sandstone/,'default:sandstone'],
+ [/nether_brick|red_nether/,'default:brick_dark'],[/nether_quartz_ore/,'default:quartz_ore'],[/netherrack|nylium|nether_wart_block|shroomlight_red/,'hardened_clay:red'],[/nether_gold_ore/,'default:stone_with_gold'],
+ [/soul_(sand|soil)/,'hardened_clay:brown'],[/mud_brick/,'default:brick_light'],[/mud|podzol|rooted_dirt|coarse_dirt|farmland/,'default:dirt'],[/mycelium/,'mushroom_forest:mycelium_dirt_with_grass'],[/dirt_path|grass_path/,'paths:gravel_path'],
+ [/red_sand$/,'default:redsand'],[/(chiseled|cut)_red_sandstone/,'default:redsandstonecarved'],[/smooth_red_sandstone/,'default:redsandstonesmooth'],[/(chiseled|cut)_sandstone/,'default:sandstonecarved'],[/smooth_sandstone/,'default:sandstonesmooth'],
+ [/mossy_stone_brick/,'default:stonebrickmossy'],[/cracked_stone_brick/,'default:stonebrickcracked'],[/chiseled_stone_brick/,'default:stonebrickcarved'],[/infested|stone_brick/,'default:stonebrick'],
+ [/smooth_quartz|chiseled_quartz|quartz_brick/,'default:quartz_block'],[/amethyst/,'amethyst_geode:amethyst_block'],[/moss_(block|carpet)|^moss$|azalea/,'default_extended:moss_block'],
+ [/brown_mushroom/,'mushroom_forest:cap_brown'],[/red_mushroom/,'mushroom_forest:cap_red'],[/mushroom_stem/,'mushroom_forest:stem_brown'],
+ [/tube_coral/,'ocean:coral_blue_tubular_block'],[/brain_coral/,'ocean:coral_pink_acropora_block'],[/fire_coral/,'ocean:coral_red_rubrum_block'],[/horn_coral/,'ocean:coral_yellow_fiery_block'],[/bubble_coral/,'wool:violet'],
+ [/shroomlight|froglight|sea_lantern/,'default:glowstone'],[/lantern/,'lanterns:lantern'],[/sponge/,'sponge:sponge'],[/^tnt$/,'tnt:tnt'],[/honey|beehive|bee_nest/,'bees:honeycomb_block'],
+ [/lapis_block/,'wool:blue'],[/redstone_block|redstone_lamp/,'wool:red'],[/bedrock|crying_obsidian|respawn_anchor|dragon_egg|sculk/,'default:obsidian'],
+ [/note_block|jukebox|barrel|loom|composter|_table|lectern|beehive/,'default:wood'],[/dispenser|dropper|observer|piston|smoker|furnace|stonecutter|grindstone/,'default:furnace'],
+ [/cauldron|anvil|beacon|hopper|chain|spawner|heavy_core/,'default:steelblock'],[/slime_block/,'wool:green'],[/cobweb/,'xpanes:pane_white'],[/cobble/,'default:cobble']];
+function guess(n){
+ if(SKIP.test(n)||/^(skull|brewing_stand)$/.test(n))return null;
+ if(/_door$/.test(n))return'doors:door_wood';
+ if(/(mangrove|cherry|pale_oak|bamboo|crimson|warped)_(fence|fence_gate|trapdoor)$/.test(n))return /gate$/.test(n)?'doors:gate_wood':/trapdoor$/.test(n)?'doors:trapdoor':'default:fence_wood';
+ const col=/^(light_blue|light_gray|white|orange|magenta|yellow|lime|pink|gray|cyan|purple|blue|brown|green|red|black)_(.+)$/.exec(n);
+ if(col){const d=DYE[col[1]],t=col[2];
+  if(t==='stained_glass')return'default:glass_'+d;if(t==='stained_glass_pane')return'xpanes:pane_'+d;
+  if(t==='glazed_terracotta')return'hardened_clay:terracotta_'+d;if(t==='terracotta')return'hardened_clay:'+d;
+  if(/^concrete/.test(t))return'concrete:concrete_'+d;if(/wool|carpet|banner|shulker_box/.test(t))return'wool:'+d}
+ if(/glass_pane$/.test(n))return'xpanes:pane';if(/glass$/.test(n))return'default:glass';
+ const w=/(dark_oak|pale_oak|oak|spruce|birch|jungle|acacia|mangrove|cherry|crimson|warped|bamboo)(_|$)/.exec(n);
+ if(w&&!/mushroom|moss/.test(n)){const[planks,log,stripped]=WOOD[w[1]];
+  if(/leaves/.test(n))return w[1]==='spruce'?'default:pine_needles':w[1]==='jungle'?'default:jungleleaves':w[1]==='cherry'?'pink_biome:cherry_blossom_leaves':'default:leaves';
+  if(/stripped/.test(n))return stripped;if(/_(log|wood|stem|hyphae)$/.test(n))return log;return planks}
+ for(const[re,to]of RULES){const m=re.exec(n);if(m)return typeof to==='function'?to(m):to}
+ return undefined}
+// id из таблицы; камень из таблицы для не-каменных блоков заменяется более похожим
+function lookup(name){const v=BLOCK_MAPPING[name],n=name.replace('minecraft:','');
+ if(v===null)return null;if(v&&(v!=='default:stone'||/^(stone|smooth_stone)/.test(n)))return v;
+ const g=guess(n);return g===undefined?v:g}
+
+// примерный цвет для предпросмотра (на команды не влияет)
+function previewColor(id){
+ const R=[[/black|obsidian/,[30,30,34]],[/dark_grey|basalt/,[72,72,76]],[/dark_green|needles|leaves|moss/,[62,105,45]],[/violet|amethyst/,[125,70,170]],[/magenta/,[180,70,170]],[/pink|cherry/,[225,140,165]],[/orange|copper|acacia/,[200,105,40]],[/yellow|gold|glowstone|straw/,[230,195,55]],[/red/,[150,45,40]],[/cyan/,[45,135,145]],[/blue|water|ice/,[70,100,190]],[/green/,[90,160,50]],[/brown|dirt|jungle|tree|chest/,[105,70,45]],[/white|quartz|snow|calcite|birch_wood/,[225,222,215]],[/sand/,[215,200,150]],[/brick/,[150,80,65]],[/wood|door|gate|fence|ladder|shelf/,[165,125,75]],[/glass|pane/,[190,215,225]]];
+ const m=R.find(([re])=>re.test(id.replace(/^[a-z_0-9]+:/,'')));return m?m[1]:[150,150,150]}
 // "oak_stairs[facing=east,half=top]" -> {id, p2} | null (воздух)
 function convert(full,unknown){
- const[raw,st='']=full.replace(/\]$/,'').split('['),name=raw.includes(':')?raw:'minecraft:'+raw;
+ const[raw,st='']=full.replace(/\]$/,'').split('['),name=(raw.includes(':')?raw:'minecraft:'+raw).replace(/soul_(wall_)?torch$/,'$1torch'); // факел душ — обычный факел
  if(/:(cave_|void_)?air$/.test(name))return null;
  const s=Object.fromEntries(st.split(',').map(x=>x.split('='))),shape=(name.match(/_(stairs|slab)$/)||[])[1];
  if(/_door$/.test(name)&&s.half==='upper'||/_bed$/.test(name)&&s.part==='head')return null; // вторую половину занимает та же нода
- let id=BLOCK_MAPPING[name],p2=0;if(id===null)return null;
+ let id=lookup(name),p2=0;if(id===null)return null;
  if(shape){
   if(shape==='stairs')p2=(s.half==='top'?{north:20,south:22,east:23,west:21}:{north:0,south:2,east:1,west:3})[s.facing]||0; // у перевёрнутых +X и -X меняются местами
   else if(s.type==='top')p2=20;
   const dbl=s.type==='double';
-  if(dbl||!id||!id.startsWith('stairs:')){const b=name.slice(0,-shape.length-1),base=['','_planks','s','_block'].map(e=>BLOCK_MAPPING[b+e]).find(Boolean);
-   if(base)id=dbl?base:'stairs:'+(shape==='stairs'?'stair_':'slab_')+base.replace(':','_')
+  if(dbl||!id||!id.startsWith('stairs:')){const b=name.slice(0,-shape.length-1),base=['','_planks','s','_block'].map(e=>lookup(b+e)).find(Boolean);
+   if(base)id=dbl||!STAIRABLE.has(base.replace(':','_'))?base:'stairs:'+(shape==='stairs'?'stair_':'slab_')+base.replace(':','_')
    else if(dbl&&id)id=id.replace(/^stairs:slab_([a-z]+)_/,'$1:')}} // двойная плита = полный блок
  // угловые ступени: отдельные ноды innerstair/outerstair
  const corner=shape==='stairs'&&/^(inner|outer)_(left|right)$/.exec(s.shape||'');
@@ -104,6 +167,9 @@ function stairShape(me,at){
  return''}
 // Z переворачивается: в Minecraft север это -Z, в игре +Z, иначе постройка выходит зеркальной
 async function parseSchematic(buf){
+ const head=new Uint8Array(buf,0,2);
+ if(head[0]===80&&head[1]===75){const w=await readWorld(buf); // ZIP = сохранение мира
+  return buildStructure(w.W,w.H,w.L,w.names,w.idx,true)}
  let n=readNBT(await gunzip(buf));n=n.Schematic||n;
  const W=n.Width&0xffff,H=n.Height&0xffff,L=n.Length&0xffff,total=W*H*L;
  if(!total||total>1e8)throw new Error('size');
@@ -114,11 +180,15 @@ async function parseSchematic(buf){
  else{const seen=new Map();
   for(let i=0;i<total;i++){const key=(n.Blocks[i]&255)*16+(n.Data[i]&15);let k=seen.get(key);
    if(k===undefined){k=names.push(oldName(key>>4,key&15))-1;seen.set(key,k)}idx[i]=k}}
+ return buildStructure(W,H,L,names,idx,!!pal)}
+// общая часть: имена блоков и индексы (x+z*W+y*W*L) -> список блоков игры; hasStates: формы уже записаны в именах
+function buildStructure(W,H,L,names,idx,hasStates){
+ const total=W*H*L;
  const unknown=new Set(),entries=[],ids=new Map(),entry=nm=>{const c=convert(nm,unknown);if(!c)return null;
   if(!ids.has(c.id)){const known=PALETTE.find(e=>e[0]===c.id||c.id.endsWith(e[0].replace(':','_')));
-   ids.set(c.id,entries.push([c.id,...(known?known.slice(1,4):[150,150,150]),'sch',0])-1)}
+   ids.set(c.id,entries.push([c.id,...(known?known.slice(1,4):previewColor(c.id)),'sch',0])-1)}
   return[ids.get(c.id),c.p2]},map=names.map(entry);
- const stairs=pal?[]:names.map(nm=>{const m=/_stairs\[facing=(\w+),half=(\w+)\]/.exec(nm);return m&&{f:m[1],half:m[2]}}),corners=new Map();
+ const stairs=hasStates?[]:names.map(nm=>{const m=/_stairs\[facing=(\w+),half=(\w+)\]/.exec(nm);return m&&{f:m[1],half:m[2]}}),corners=new Map();
  // ступень в старой схеме: при повороте соседней ступени берём угловую ноду
  const cornered=(k,x,mz,y)=>{const me=stairs[k];
   const shape=stairShape(me,(dx,dz)=>{const a=x+dx,b=mz+dz;return a<0||b<0||a>=W||b>=L?null:stairs[idx[a+b*W+y*W*L]]});
@@ -154,7 +224,7 @@ async function loadSchematic(f){
   $('dims').textContent='Схема: '+s.X+' × '+s.Y+' × '+s.Z+', масштаб 1:1';
   $('est').textContent=s.unknown?'Неизвестных типов (станут камнем): '+s.unknown:'';
   $('res').style.display='none';$('go').disabled=false;resetCam();toast('Схема загружена')
- }catch(e){console.error(e);toast('Не удалось прочитать схему',1)}}
+ }catch(e){console.error(e);toast(/[а-я]/i.test(e.message)?e.message:'Не удалось прочитать схему',1)}}
 // Быстрые команды для огромных схем: запоминаем только границы частей, текст части строится по запросу
 function lazyShortChunks(s,cs){
  const L=s.list,cost=i=>{let n=1+(L[i+5]?1:0);for(let a=0;a<3;a++)if(L[i+a]!==(i?L[i-6+a]:0))n++;return n};
