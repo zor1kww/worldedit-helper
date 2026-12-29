@@ -41,7 +41,8 @@ $('size').oninput=showDims;$('fill').onchange=showEstimate;$('mode').onchange=()
 $('file').onchange=e=>{load(e.target.files[0]);e.target.value=''};
 $('go').onclick=process;$('part').onchange=show;
 $('tv').onclick=()=>showBlocks(!(vox&&vox.visible));
-$('cp').onclick=()=>navigator.clipboard.writeText($('out').textContent).then(()=>toast('Часть скопирована'));
+$('cp').onclick=()=>navigator.clipboard.writeText($('out').textContent).then(()=>{const s=$('part'),k=+s.value;toast('Скопирована часть '+(k+1)+' из '+chunks.length);
+  if(k<chunks.length-1){s.value=k+1;show()}},()=>toast('Не удалось скопировать',1));
 $('dl').onclick=()=>{if(!chunks.length)return;const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([chunks.join('\n')],{type:'text/plain'}));a.download='worldedit_build.txt';a.click()};
 addEventListener('DOMContentLoaded',()=>{init();modeUI()});
