@@ -1,6 +1,6 @@
 // Генерация команд WorldEdit
 // прозрачные и неполные блоки: не закрывают соседей и не поглощают скрытые
-const SEE_THROUGH=/stairs:|slab|glass|pane|xpanes|leaves|needles|water|lava|fence|walls:|door|gate|torch|ladder|cactus|flower|chest|lantern|sugarcane/;
+const SEE_THROUGH=/stairs:|slab|glass|pane|xpanes|leaves|needles|water|lava|fence|walls:|door|gate|torch|ladder|cactus|flower|chest|lantern|sugarcane|beds:/;
 function buildCommands(r,mode,off,absorb){
  const{list,X,Y,Z,grid}=r,lines=[];
  if(mode==='short'){let cx=0,cy=0,cz=0;
