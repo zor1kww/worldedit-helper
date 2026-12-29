@@ -4,3 +4,6 @@ Object.assign(BLOCK_MAPPING,{"minecraft:door":"doors:door_wood_a","minecraft:pin
 Object.assign(BLOCK_MAPPING,{"minecraft:purpur_block":"wool:violet","minecraft:purpur_slab":"wool:violet","minecraft:sugar_cane":"default:sugarcane"});
 
 Object.assign(BLOCK_MAPPING,{"minecraft:trapped_chest":"default:chest"});
+
+Object.assign(BLOCK_MAPPING,{"minecraft:dark_oak_planks":"default:junglewood","minecraft:dark_oak_stairs":"stairs:stair_default_junglewood","minecraft:dark_oak_slab":"stairs:slab_default_junglewood","minecraft:dark_oak_log":"default:jungletree","minecraft:dark_oak_wood":"default:jungletree","minecraft:dark_oak_fence":"default:fence_jungle_wood","minecraft:lantern":"lanterns:lantern","minecraft:soul_lantern":"lanterns:lantern","minecraft:cut_sandstone":"default:sandstonecarved","minecraft:smooth_red_sandstone":"default:redsandstonesmooth","minecraft:chiseled_red_sandstone":"default:redsandstonecarved","minecraft:cut_red_sandstone":"default:redsandstonecarved","minecraft:red_nether_bricks":"default:brick_dark"});
+BLOCK_MAPPING["minecraft:smooth_stone"]="default:stone"; // это и есть камень, не «неизвестный блок»
