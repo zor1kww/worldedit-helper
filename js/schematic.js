@@ -21,6 +21,9 @@ const OLD={1:'stone',2:'grass_block',3:'dirt',4:'cobblestone',7:'bedrock',8:'wat
 const OLD_STAIRS={53:'oak',67:'cobblestone',108:'brick',109:'stone_brick',114:'nether_brick',128:'sandstone',134:'spruce',135:'birch',136:'jungle',156:'quartz',163:'acacia',164:'dark_oak'};
 function oldName(id,v){
  if(id===0)return'air';
+ if(id===50)return v>=1&&v<=4?'wall_torch[facing='+['east','west','south','north'][v-1]+']':'torch';
+ if(id===65)return'ladder[facing='+({2:'north',3:'south',4:'west',5:'east'}[v]||'north')+']';
+ if(id===96||id===167)return(id===96?'oak':'iron')+'_trapdoor[facing='+['north','south','west','east'][v&3]+',open='+!!(v&4)+',half='+(v&8?'top':'bottom')+']';
  if(OLD_STAIRS[id])return OLD_STAIRS[id]+'_stairs[facing='+['east','west','south','north'][v&3]+',half='+(v&4?'top':'bottom')+']';
  if(id===5||id===125)return WOODS[v&7]+'_planks';
  if(id===17||id===162)return WOODS[(v&3)+(id===162?4:0)]+'_log[axis='+(['y','x','z','y'][v>>2])+']';
@@ -52,11 +55,39 @@ function convert(full,unknown){
   if(dbl||!id||!id.startsWith('stairs:')){const b=name.slice(0,-shape.length-1),base=['','_planks','s','_block'].map(e=>BLOCK_MAPPING[b+e]).find(Boolean);
    if(base)id=dbl?base:'stairs:'+(shape==='stairs'?'stair_':'slab_')+base.replace(':','_')
    else if(dbl&&id)id=id.replace(/^stairs:slab_([a-z]+)_/,'$1:')}} // двойная плита = полный блок
+ // угловые ступени: отдельные ноды innerstair/outerstair
+ const corner=shape==='stairs'&&/^(inner|outer)_(left|right)$/.exec(s.shape||'');
+ if(corner&&id&&id.startsWith('stairs:stair_')&&FACE[s.facing]){
+  const[dx,dz]=FACE[s.facing],k=corner[2]==='left'?1:-1,sx=dz*k,sz=-dx*k,outer=corner[1]==='outer',
+   qx=outer?dx+sx:-dx-sx,qz=-(outer?dz+sz:-dz-sz); // квадрант в координатах игры (Z перевёрнут)
+  p2=CORNER_P2[(s.half==='top'?'top_':'')+corner[1]][qx+','+qz];
+  id=id.replace('stairs:stair_','stairs:'+corner[1]+'stair_')}
+ // стеклянные панели и решётки: соединяющаяся нода вместо плоской
+ if(/(_pane|:iron_bars)$/.test(name)&&id)id=id==='default:glass'?'xpanes:pane':id.replace(/_flat$/,'');
+ // факелы и лестницы: wallmounted (2=+X, 3=-X, 4=+Z, 5=-Z, 1=пол)
+ const wall={north:5,south:4,west:2,east:3}[s.facing];
+ if(name==='minecraft:torch'){id='default:torch';p2=1}
+ else if(name==='minecraft:wall_torch'){id='default:torch_wall';p2=wall||5}
+ else if(name==='minecraft:ladder')p2=wall||5;
+ // люки
+ if(/_trapdoor$/.test(name)&&id){const side={north:2,south:0,east:3,west:1}[s.facing]||0;
+  if(s.open==='true'){id+='_open';p2=side}else p2=s.half==='top'?20:side}
  if(!shape&&s.axis)p2=({x:12,z:4})[s.axis]||0; // брёвна
  if(/:(chest|trapped_chest|ender_chest|furnace)$/.test(name))p2=({north:2,south:0,east:3,west:1})[s.facing]||0;
  if(!id){unknown.add(name);id='default:stone'}
  return{id,p2}}
 
+const FACE={north:[0,-1],south:[0,1],east:[1,0],west:[-1,0]}; // dx, dz в Minecraft
+const CORNER_P2={outer:{'-1,1':0,'1,1':1,'1,-1':2,'-1,-1':3},inner:{'1,-1':0,'-1,-1':1,'-1,1':2,'1,1':3},
+ top_outer:{'1,1':20,'-1,1':21,'-1,-1':22,'1,-1':23},top_inner:{'-1,-1':20,'1,-1':21,'1,1':22,'-1,1':23}};
+// .schematic не хранит форму угла: считаем по соседям, как Minecraft. at(dx,dz) — ступень рядом или null
+function stairShape(me,at){
+ const[dx,dz]=FACE[me.f],turned=o=>o&&o.half===me.half&&(FACE[o.f][0]===0)!==(dx===0),
+  free=(a,b)=>{const o=at(a,b);return!o||o.f!==me.f||o.half!==me.half},
+  side=o=>FACE[o.f][0]===dz&&FACE[o.f][1]===-dx?'left':'right';
+ let o=at(dx,dz);if(turned(o)&&free(-FACE[o.f][0],-FACE[o.f][1]))return'outer_'+side(o);
+ o=at(-dx,-dz);if(turned(o)&&free(FACE[o.f][0],FACE[o.f][1]))return'inner_'+side(o);
+ return''}
 // Z переворачивается: в Minecraft север это -Z, в игре +Z, иначе постройка выходит зеркальной
 async function parseSchematic(buf){
  let n=readNBT(await gunzip(buf));n=n.Schematic||n;
@@ -69,14 +100,21 @@ async function parseSchematic(buf){
  else{const seen=new Map();
   for(let i=0;i<total;i++){const key=(n.Blocks[i]&255)*16+(n.Data[i]&15);let k=seen.get(key);
    if(k===undefined){k=names.push(oldName(key>>4,key&15))-1;seen.set(key,k)}idx[i]=k}}
- const unknown=new Set(),entries=[],ids=new Map(),map=names.map(nm=>{const c=convert(nm,unknown);if(!c)return null;
+ const unknown=new Set(),entries=[],ids=new Map(),entry=nm=>{const c=convert(nm,unknown);if(!c)return null;
   if(!ids.has(c.id)){const known=PALETTE.find(e=>e[0]===c.id||c.id.endsWith(e[0].replace(':','_')));
    ids.set(c.id,entries.push([c.id,...(known?known.slice(1,4):[150,150,150]),'sch',0])-1)}
-  return[ids.get(c.id),c.p2]});
+  return[ids.get(c.id),c.p2]},map=names.map(entry);
+ const stairs=pal?[]:names.map(nm=>{const m=/_stairs\[facing=(\w+),half=(\w+)\]/.exec(nm);return m&&{f:m[1],half:m[2]}}),corners=new Map();
+ // ступень в старой схеме: при повороте соседней ступени берём угловую ноду
+ const cornered=(k,x,mz,y)=>{const me=stairs[k];
+  const shape=stairShape(me,(dx,dz)=>{const a=x+dx,b=mz+dz;return a<0||b<0||a>=W||b>=L?null:stairs[idx[a+b*W+y*W*L]]});
+  if(!shape)return map[k];const key=k+shape;
+  if(!corners.has(key))corners.set(key,entry(names[k].replace(']',',shape='+shape+']')));
+  return corners.get(key)};
  const base=PALETTE.length,grid=new Int16Array(total).fill(-1);let count=0; // grid: x+W*(y+H*z)
  for(let i=0;i<total;i++)if(map[idx[i]])count++;
  const list=new Int16Array(count*6);let o=0;
- for(let y=0;y<H;y++)for(let z=0;z<L;z++)for(let i=0;i<W;i++){const x=(y+z)&1?W-1-i:i,m=map[idx[x+(L-1-z)*W+y*W*L]];
+ for(let y=0;y<H;y++)for(let z=0;z<L;z++)for(let i=0;i<W;i++){const x=(y+z)&1?W-1-i:i,mz=L-1-z,k=idx[x+mz*W+y*W*L],m=stairs[k]?cornered(k,x,mz,y):map[k];
   if(m){grid[x+W*(y+H*z)]=base+m[0];list[o]=x;list[o+1]=y;list[o+2]=z;list[o+3]=base+m[0];list[o+5]=m[1];o+=6}}
  return{list,grid,X:W,Y:H,Z:L,entries,unknown:unknown.size}}
 
