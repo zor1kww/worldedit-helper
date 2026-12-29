@@ -46,15 +46,18 @@ function convert(full,unknown){
  const s=Object.fromEntries(st.split(',').map(x=>x.split('='))),shape=(name.match(/_(stairs|slab)$/)||[])[1];
  let id=BLOCK_MAPPING[name],p2=0;if(id===null)return null;
  if(shape){
-  if(shape==='stairs')p2=(s.half==='top'?{north:22,south:20,east:23,west:21}:{north:2,south:0,east:1,west:3})[s.facing]||0; // у перевёрнутых +X и -X меняются местами
+  if(shape==='stairs')p2=(s.half==='top'?{north:20,south:22,east:23,west:21}:{north:0,south:2,east:1,west:3})[s.facing]||0; // у перевёрнутых +X и -X меняются местами
   else if(s.type==='top')p2=20;
-  if(!id||!id.startsWith('stairs:')){const b=name.slice(0,-shape.length-1),base=['','_planks','s','_block'].map(e=>BLOCK_MAPPING[b+e]).find(Boolean);
-   if(base)id=s.type==='double'?base:'stairs:'+(shape==='stairs'?'stair_':'slab_')+base.replace(':','_')}}
+  const dbl=s.type==='double';
+  if(dbl||!id||!id.startsWith('stairs:')){const b=name.slice(0,-shape.length-1),base=['','_planks','s','_block'].map(e=>BLOCK_MAPPING[b+e]).find(Boolean);
+   if(base)id=dbl?base:'stairs:'+(shape==='stairs'?'stair_':'slab_')+base.replace(':','_')
+   else if(dbl&&id)id=id.replace(/^stairs:slab_([a-z]+)_/,'$1:')}} // двойная плита = полный блок
  if(!shape&&s.axis)p2=({x:12,z:4})[s.axis]||0; // брёвна
- if(/:(chest|trapped_chest|ender_chest|furnace)$/.test(name))p2=({north:0,south:2,east:3,west:1})[s.facing]||0;
+ if(/:(chest|trapped_chest|ender_chest|furnace)$/.test(name))p2=({north:2,south:0,east:3,west:1})[s.facing]||0;
  if(!id){unknown.add(name);id='default:stone'}
  return{id,p2}}
 
+// Z переворачивается: в Minecraft север это -Z, в игре +Z, иначе постройка выходит зеркальной
 async function parseSchematic(buf){
  let n=readNBT(await gunzip(buf));n=n.Schematic||n;
  const W=n.Width&0xffff,H=n.Height&0xffff,L=n.Length&0xffff,total=W*H*L;
@@ -73,7 +76,7 @@ async function parseSchematic(buf){
  const base=PALETTE.length,grid=new Int16Array(total).fill(-1);let count=0; // grid: x+W*(y+H*z)
  for(let i=0;i<total;i++)if(map[idx[i]])count++;
  const list=new Int16Array(count*6);let o=0;
- for(let y=0;y<H;y++)for(let z=0;z<L;z++)for(let i=0;i<W;i++){const x=(y+z)&1?W-1-i:i,m=map[idx[x+z*W+y*W*L]];
+ for(let y=0;y<H;y++)for(let z=0;z<L;z++)for(let i=0;i<W;i++){const x=(y+z)&1?W-1-i:i,m=map[idx[x+(L-1-z)*W+y*W*L]];
   if(m){grid[x+W*(y+H*z)]=base+m[0];list[o]=x;list[o+1]=y;list[o+2]=z;list[o+3]=base+m[0];list[o+5]=m[1];o+=6}}
  return{list,grid,X:W,Y:H,Z:L,entries,unknown:unknown.size}}
 
@@ -94,6 +97,7 @@ async function loadSchematic(f){
   if(model){scene.remove(model);model=null}msize=null;schem=s;lockModelSettings(true);
   const k=Math.max(s.X,s.Y,s.Z)/3;
   const pv=surfaceOnly(s);
+  for(let i=2;i<pv.length;i+=6)pv[i]=s.Z-1-pv[i]; // предпросмотр показываем как в Minecraft
   withSchemPalette(()=>preview(pv,new THREE.Vector3(-s.X/2/k,-s.Y/2/k,-s.Z/2/k),k));
   $('dims').textContent='Схема: '+s.X+' × '+s.Y+' × '+s.Z+', масштаб 1:1';
   $('est').textContent=s.unknown?'Неизвестных типов (станут камнем): '+s.unknown:'';
