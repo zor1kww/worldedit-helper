@@ -17,6 +17,12 @@
   <div class="f"><label><input type="checkbox" id="fill" checked>Заполнять внутри</label></div>
   <div class="f"><label>Команды:</label><select id="mode">
    <option value="short">Быстрые (/shift, /s)</option><option value="std">Стандартные (/fp, /s)</option></select></div>
+  <div class="f" id="crop" style="display:none"><label>Часть постройки (от и до):</label>
+   <div class="oxyz"><span>X</span><input type="number" id="x1" aria-label="X от"><input type="number" id="x2" aria-label="X до"></div>
+   <div class="oxyz"><span>Y</span><input type="number" id="y1" aria-label="Y от"><input type="number" id="y2" aria-label="Y до"></div>
+   <div class="oxyz"><span>Z</span><input type="number" id="z1" aria-label="Z от"><input type="number" id="z2" aria-label="Z до"></div>
+   <label>Поворот:</label><select id="turn"><option value="0">Без поворота</option><option value="1">90° по часовой</option><option value="2">180°</option><option value="3">90° против часовой</option></select>
+   <button type="button" id="cropreset">Вся постройка</button></div>
   <div class="f" id="shapebox"><label><input type="checkbox" id="shapes" checked>Ступени и плиты</label></div>
   <div class="f" id="offbox" style="display:none"><label>Координаты X, Y, Z, где строить (ваши в игре):</label>
    <div class="oxyz"><input type="number" id="ox" value="0"><input type="number" id="oy" value="0"><input type="number" id="oz" value="0"></div>
@@ -51,6 +57,7 @@
 <script src="js/mapping_fix.js"></script>
 <script src="js/world.js"></script>
 <script src="js/schematic.js"></script>
+<script src="js/pipeline.js"></script>
 <script src="js/main.js"></script>
 <script src="js/store.js"></script>
 </body></html>
