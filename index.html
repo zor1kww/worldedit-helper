@@ -26,9 +26,10 @@
   <div class="f" id="shapebox"><label><input type="checkbox" id="shapes" checked>Ступени и плиты</label></div>
   <div class="f" id="offbox" style="display:none"><label>Координаты X, Y, Z, где строить (ваши в игре):</label>
    <div class="oxyz"><input type="number" id="ox" value="0"><input type="number" id="oy" value="0"><input type="number" id="oz" value="0"></div>
-   <label><input type="checkbox" id="absorb">Меньше команд для схем: внутри стен материал может измениться</label></div>
+   <label><input type="checkbox" id="absorb">Меньше команд для схем: внутри стен материал может измениться</label>
+   <label><input type="checkbox" id="tiles">Части по участкам (если дальние края пропадают)</label></div>
   <div class="f"><label>Деление (строк в части или число частей):</label><select id="cs">
-   <option>50</option><option selected>100</option><option>200</option><option>500</option><option>1000</option><option>5000</option><option>10000</option><option>15000</option><option>29000</option><option>30000</option><option value="-1">Всего частей: 1</option><option value="-3">Всего частей: 3</option><option value="-6">Всего частей: 6</option><option value="-10">Всего частей: 10</option></select></div>
+   <option>50</option><option>100</option><option>200</option><option>500</option><option>1000</option><option>5000</option><option>10000</option><option>15000</option><option selected>29000</option><option>30000</option><option value="-1">Всего частей: 1</option><option value="-3">Всего частей: 3</option><option value="-6">Всего частей: 6</option><option value="-10">Всего частей: 10</option></select></div>
   <button class="main" id="go" disabled>Построить команды</button>
   <div id="prog"><i></i><span></span></div></div>
 </div>
