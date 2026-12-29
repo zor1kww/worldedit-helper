@@ -18,9 +18,18 @@ async function gunzip(buf){const u=new Uint8Array(buf);if(u[0]!==31||u[1]!==139)
 const COLORS16='white orange magenta light_blue yellow lime pink gray light_gray cyan purple blue brown green red black'.split(' ');
 const WOODS='oak spruce birch jungle acacia dark_oak'.split(' ');
 const OLD={1:'stone',2:'grass_block',3:'dirt',4:'cobblestone',7:'bedrock',8:'water',9:'water',10:'lava',11:'lava',12:'sand',13:'gravel',14:'gold_ore',15:'iron_ore',16:'coal_ore',20:'glass',24:'sandstone',41:'gold_block',42:'iron_block',45:'bricks',47:'bookshelf',48:'mossy_cobblestone',49:'obsidian',50:'torch',57:'diamond_block',80:'snow_block',82:'clay',89:'glowstone',98:'stone_bricks',102:'glass_pane',112:'nether_bricks',133:'emerald_block',155:'quartz_block',172:'terracotta',173:'coal_block'};
-const OLD_STAIRS={53:'oak',67:'cobblestone',108:'brick',109:'stone_brick',114:'nether_brick',128:'sandstone',134:'spruce',135:'birch',136:'jungle',156:'quartz',163:'acacia',164:'dark_oak'};
+const OLD_STAIRS={53:'oak',67:'cobblestone',108:'brick',109:'stone_brick',114:'nether_brick',128:'sandstone',134:'spruce',135:'birch',136:'jungle',156:'quartz',163:'acacia',164:'dark_oak',180:'red_sandstone'};
 function oldName(id,v){
  if(id===0)return'air';
+ const DIR4=['south','west','north','east'],CH={2:'north',3:'south',4:'west',5:'east'};
+ const GATES={107:'oak',183:'spruce',184:'birch',185:'jungle',186:'dark_oak',187:'acacia'};
+ if(GATES[id])return GATES[id]+'_fence_gate[facing='+DIR4[v&3]+',open='+!!(v&4)+']';
+ if(id===26)return v&8?'air':'red_bed[facing='+DIR4[v&3]+',part=foot]';
+ if(id===130||id===146)return(id===130?'ender_chest':'trapped_chest')+'[facing='+(CH[v]||'north')+']';
+ if(id===86||id===91)return(id===86?'carved_pumpkin':'jack_o_lantern')+'[facing='+DIR4[v&3]+']';
+ if(id===155&&v>=2)return'quartz_pillar[axis='+({2:'y',3:'x',4:'z'}[v]||'y')+']';
+ if(id===170)return'hay_block[axis='+(['y','x','z'][v>>2]||'y')+']';
+ if(id===181||id===182)return'red_sandstone_slab[type='+(id===181?'double':v&8?'top':'bottom')+']';
  if(id===50)return v>=1&&v<=4?'wall_torch[facing='+['east','west','south','north'][v-1]+']':'torch';
  if(id===65)return'ladder[facing='+({2:'north',3:'south',4:'west',5:'east'}[v]||'north')+']';
  if(id===96||id===167)return(id===96?'oak':'iron')+'_trapdoor[facing='+['north','south','west','east'][v&3]+',open='+!!(v&4)+',half='+(v&8?'top':'bottom')+']';
@@ -37,8 +46,7 @@ function oldName(id,v){
  if(id===160)return COLORS16[v]+'_stained_glass_pane';if(id===171)return COLORS16[v]+'_carpet';if(id===252)return COLORS16[v]+'_concrete_powder';
  const MORE={96:'oak_trapdoor',99:'brown_mushroom_block',100:'red_mushroom_block',139:'cobblestone_wall',188:'spruce_fence',189:'birch_fence',190:'jungle_fence',191:'dark_oak_fence',192:'acacia_fence',85:'oak_fence',213:'magma_block',214:'nether_wart_block',215:'red_nether_bricks',216:'bone_block',168:'prismarine',169:'sea_lantern',170:'hay_block',174:'packed_ice',79:'ice',87:'netherrack',88:'soul_sand',121:'end_stone',201:'purpur_block',206:'end_stone_bricks'};
  const DOORS={64:'oak',71:'iron',193:'spruce',194:'birch',195:'jungle',196:'acacia',197:'dark_oak'};
- if(DOORS[id])return v&8?'air':DOORS[id]+'_door'; // верхняя половина двери не ставится отдельно
- if(id>=183&&id<=187||id===107)return'oak_fence_gate';
+ if(DOORS[id])return v&8?'air':DOORS[id]+'_door[facing='+['east','south','west','north'][v&3]+',half=lower]'; // дверь — одна нода в нижнем блоке
  Object.assign(MORE,{21:'lapis_ore',26:v&8?'bed':'air',27:'air',54:'chest',56:'diamond_ore',58:'crafting_table',61:'furnace',62:'furnace',65:'ladder',73:'redstone_ore',81:'cactus',83:'sugar_cane',92:'cake',101:'iron_bars',103:'melon',106:'vine',113:'nether_brick_fence',115:'air',116:'enchanting_table',117:'brewing_stand',120:'end_portal_frame',123:'redstone_lamp',124:'redstone_lamp',129:'emerald_ore',130:'ender_chest',131:'air',140:'flower_pot',144:'skull',145:'anvil',152:'redstone_block',154:'hopper',167:'iron_trapdoor',177:'banner',179:'red_sandstone',198:'end_rod',203:'purpur_stairs',205:'purpur_block'});
  return OLD[id]||MORE[id]||'unknown_'+id}
 
@@ -47,6 +55,7 @@ function convert(full,unknown){
  const[raw,st='']=full.replace(/\]$/,'').split('['),name=raw.includes(':')?raw:'minecraft:'+raw;
  if(/:(cave_|void_)?air$/.test(name))return null;
  const s=Object.fromEntries(st.split(',').map(x=>x.split('='))),shape=(name.match(/_(stairs|slab)$/)||[])[1];
+ if(/_door$/.test(name)&&s.half==='upper'||/_bed$/.test(name)&&s.part==='head')return null; // вторую половину занимает та же нода
  let id=BLOCK_MAPPING[name],p2=0;if(id===null)return null;
  if(shape){
   if(shape==='stairs')p2=(s.half==='top'?{north:20,south:22,east:23,west:21}:{north:0,south:2,east:1,west:3})[s.facing]||0; // у перевёрнутых +X и -X меняются местами
@@ -72,8 +81,13 @@ function convert(full,unknown){
  // люки
  if(/_trapdoor$/.test(name)&&id){const side={north:2,south:0,east:3,west:1}[s.facing]||0;
   if(s.open==='true'){id+='_open';p2=side}else p2=s.half==='top'?20:side}
+ const turn={north:0,east:1,south:2,west:3}[s.facing]||0;
+ if(/_door$/.test(name)&&id){if(!/_[ab]$/.test(id))id+='_a';if(s.hinge==='right')id=id.replace(/_a$/,'_b');p2=turn}
+ if(/_fence_gate$/.test(name)&&id){p2=turn;if(s.open==='true')id+='_open'}
+ if(/_bed$/.test(name)){const color={light_blue:'cyan',lime:'green',green:'dark_green',gray:'dark_grey',light_gray:'grey',purple:'violet'},n=name.slice(10,-4);
+  id='beds:bed_'+(color[n]||n);p2={north:0,east:1,south:2,west:3}[s.facing]||0}
  if(!shape&&s.axis)p2=({x:12,z:4})[s.axis]||0; // брёвна
- if(/:(chest|trapped_chest|ender_chest|furnace)$/.test(name))p2=({north:2,south:0,east:3,west:1})[s.facing]||0;
+ if(/:(chest|trapped_chest|ender_chest|furnace|carved_pumpkin|jack_o_lantern)$/.test(name))p2=({north:2,south:0,east:3,west:1})[s.facing]||0;
  if(!id){unknown.add(name);id='default:stone'}
  return{id,p2}}
 
