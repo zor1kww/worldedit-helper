@@ -275,11 +275,25 @@ function lazyShortChunks(s,cs){
   return out.join('\n')});
  const parts=[];starts.forEach((_,k)=>Object.defineProperty(parts,k,{get:()=>text(k),enumerable:true}));
  return{parts,total}}
+// части по участкам 64×64: игрок стоит рядом с участком, и игра успевает его прогрузить
+const TILE=64;
+function tileChunks(s,off,cs,absorb){
+ const out=[],labels=[],size=cs<0?29000:cs;let total=0;
+ for(let z=0;z<s.Z;z+=TILE)for(let x=0;x<s.X;x+=TILE){
+  const x2=Math.min(x+TILE,s.X),z2=Math.min(z+TILE,s.Z), // z, z2 — в координатах игры
+   t=cropStructure(s,[x+1,x2,1,s.Y,s.Z-z2+1,s.Z-z]);
+  if(!t.list.length)continue;
+  const lines=withSchemPalette(()=>buildCommands(t,'std',[off[0]+x,off[1],off[2]+z],absorb));total+=lines.length;
+  for(const part of chunkLines(lines,'std',size)){out.push(part);
+   labels.push('встаньте у X '+(off[0]+((x+x2)>>1))+', Z '+(off[2]+((z+z2)>>1)))}}
+ return{chunks:out,labels,total}}
+let partLabels=[];
 function processSchem(){
  const mode=$('mode').value,off=[+$('ox').value|0,+$('oy').value|0,+$('oz').value|0],cs=+$('cs').value;
- let total;
- if(mode==='short'){const r=lazyShortChunks(schem,cs);chunks=r.parts;total=r.total}
+ let total;partLabels=[];
+ if(mode==='std'&&$('tiles').checked){const r=tileChunks(schem,off,cs,$('absorb').checked);chunks=r.chunks;partLabels=r.labels;total=r.total}
+ else if(mode==='short'){const r=lazyShortChunks(schem,cs);chunks=r.parts;total=r.total}
  else{const lines=withSchemPalette(()=>buildCommands(schem,mode,off,$('absorb').checked));chunks=chunkLines(lines,mode,cs);total=lines.length}
- const sel=$('part');sel.innerHTML='';for(let k=0;k<chunks.length;k++)sel.add(new Option('Часть '+(k+1)+' из '+chunks.length,k));
+ const sel=$('part');sel.innerHTML='';for(let k=0;k<chunks.length;k++)sel.add(new Option('Часть '+(k+1)+' из '+chunks.length+(partLabels[k]?' · '+partLabels[k]:''),k));
  $('info').textContent='Блоков: '+schem.list.length/6+' · команд: '+total+' · частей: '+chunks.length;
  $('res').style.display='block';show();toast('Готово!')}
