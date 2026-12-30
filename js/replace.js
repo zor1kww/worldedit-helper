@@ -9,6 +9,7 @@ function blockChoices(){
  const mods=['hardened_clay','mushroom_caves','mushroom_forest','stained_glass','stripped_wood','pink_biome','water_plants','swamp_biome','beach_biome','mobs_animals','ocean_coral','ruby_mods','amethyst_geode','autumn','bees','charoite','concrete','default','farming','quartz','sapphire','wool'];
  const skip=new Set(['default_extended_copperblock','ocean_coral_blue_heliopora_block']); // таких нод нет в дампе
  for(const f of STAIRABLE){if(skip.has(f))continue;const mod=mods.find(x=>f.startsWith(x+'_'));if(mod&&!m.has(f)&&mod!=='autumn'&&mod!=='charoite')m.set(f,mod+':'+f.slice(mod.length+1))}
+ Object.values(DUMP_BLOCKS).forEach(v=>v.split(' ').forEach(add));
  return choices=m}
 const material=id=>{const s=SHAPE_RE.exec(id);return s?blockChoices().get(s[2])||s[2]:id};
 const savedRepl=()=>{try{return JSON.parse(localStorage.getItem('we-repl'))||{}}catch(e){return{}}};
