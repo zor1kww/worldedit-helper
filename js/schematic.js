@@ -151,8 +151,8 @@ function convert(full,unknown){
   id='beds:bed_'+(color[n]||n);p2={north:0,east:1,south:2,west:3}[s.facing]||0}
  if(!shape&&s.axis)p2=({x:12,z:4})[s.axis]||0; // брёвна
  if(/:(chest|trapped_chest|ender_chest|furnace|carved_pumpkin|jack_o_lantern)$/.test(name))p2=({north:2,south:0,east:3,west:1})[s.facing]||0;
- if(!id){unknown.add(name);id='default:stone'}
- return{id,p2}}
+ let unk='';if(!id){unknown.add(name);id='default:stone';unk=name}
+ return{id,p2,unk}}
 
 const FACE={north:[0,-1],south:[0,1],east:[1,0],west:[-1,0]}; // dx, dz в Minecraft
 const CORNER_P2={outer:{'-1,1':0,'1,1':1,'1,-1':2,'-1,-1':3},inner:{'1,-1':0,'-1,-1':1,'-1,1':2,'1,1':3},
@@ -185,9 +185,12 @@ async function parseSchematic(buf){
 function buildStructure(W,H,L,names,idx,hasStates){
  const total=W*H*L;
  const unknown=new Set(),entries=[],ids=new Map(),entry=nm=>{const c=convert(nm,unknown);if(!c)return null;
-  if(!ids.has(c.id)){const known=PALETTE.find(e=>e[0]===c.id||c.id.endsWith(e[0].replace(':','_')));
-   ids.set(c.id,entries.push([c.id,...(known?known.slice(1,4):previewColor(c.id)),'sch',0])-1)}
-  return[ids.get(c.id),c.p2]},map=names.map(entry);
+  const key=c.id+'|'+c.unk,src=nm.split('[')[0].replace('minecraft:','');
+  if(!ids.has(key)){const known=PALETTE.find(e=>e[0]===c.id||c.id.endsWith(e[0].replace(':','_')));
+   const e=[c.id,...(known?known.slice(1,4):previewColor(c.id)),'sch',0];
+   e.orig=c.id;e.unk=c.unk;e.src=new Set();ids.set(key,entries.push(e)-1)}
+  entries[ids.get(key)].src.add(src);
+  return[ids.get(key),c.p2]},map=names.map(entry);
  const stairs=hasStates?[]:names.map(nm=>{const m=/_stairs\[facing=(\w+),half=(\w+)\]/.exec(nm);return m&&{f:m[1],half:m[2]}}),corners=new Map();
  // ступень в старой схеме: при повороте соседней ступени берём угловую ноду
  const cornered=(k,x,mz,y)=>{const me=stairs[k];
@@ -244,7 +247,7 @@ function showStructure(s){schem=s;
  withSchemPalette(()=>preview(pv,new THREE.Vector3(-s.X/2/k,-s.Y/2/k,-s.Z/2/k),k));
  const[a,b,c]=s.shift||[0,0,0];
  $('dims').textContent='Схема: '+s.X+' × '+s.Y+' × '+s.Z+', блоков: '+s.list.length/6+((a||b||c)&&!s.turned?' · чтобы куски стыковались, прибавьте к координатам X +'+a+', Y +'+b+', Z +'+c:'');
- $('res').style.display='none';chunks=[];$('go').disabled=false;resetCam()}
+ $('res').style.display='none';chunks=[];$('go').disabled=false;estimateParts();resetCam()}
 function applyCrop(){
  const max=[whole.X,whole.X,whole.Y,whole.Y,whole.Z,whole.Z],v=CROP.map((id,i)=>Math.min(max[i],Math.max(1,$(id).value|0||(i%2?max[i]:1))));
  for(let i=0;i<6;i+=2)if(v[i]>v[i+1])[v[i],v[i+1]]=[v[i+1],v[i]];
@@ -258,8 +261,9 @@ async function loadSchematic(f){
  try{toast('Чтение схемы...');const s=await parseSchematic(await f.arrayBuffer());
   if(!s.list.length)return toast('Схема пуста',1);
   if(model){scene.remove(model);model=null}msize=null;whole=s;lockModelSettings(true);
-  [...CROP,'turn'].forEach(id=>$(id).onchange=applyCrop);$('cropreset').onclick=resetCrop;resetCrop();
-  $('est').textContent=s.unknown?'Неизвестных типов (станут камнем): '+s.unknown:'';
+  [...CROP,'turn'].forEach(id=>$(id).onchange=applyCrop);$('cropreset').onclick=resetCrop;
+  applyReplacements(s.entries);resetCrop();renderReplacements();
+  $('est').textContent=s.unknown?'Неизвестных типов (станут камнем, замените ниже): '+s.unknown:'';
   toast('Схема загружена')
  }catch(e){console.error(e);toast(/[а-я]/i.test(e.message)?e.message:'Не удалось прочитать схему',1)}}
 // Быстрые команды для огромных схем: запоминаем только границы частей, текст части строится по запросу
@@ -288,12 +292,23 @@ function tileChunks(s,off,cs,absorb){
    labels.push('встаньте у X '+(off[0]+((x+x2)>>1))+', Z '+(off[2]+((z+z2)>>1)))}}
  return{chunks:out,labels,total}}
 let partLabels=[];
-function processSchem(){
+// одна и та же логика для подсчёта заранее и для построения
+function calcSchem(){
  const mode=$('mode').value,off=[+$('ox').value|0,+$('oy').value|0,+$('oz').value|0],cs=+$('cs').value;
- let total;partLabels=[];
- if(mode==='std'&&$('tiles').checked){const r=tileChunks(schem,off,cs,$('absorb').checked);chunks=r.chunks;partLabels=r.labels;total=r.total}
- else if(mode==='short'){const r=lazyShortChunks(schem,cs);chunks=r.parts;total=r.total}
- else{const lines=withSchemPalette(()=>buildCommands(schem,mode,off,$('absorb').checked));chunks=chunkLines(lines,mode,cs);total=lines.length}
+ if(mode==='std'&&$('tiles').checked){const r=tileChunks(schem,off,cs,$('absorb').checked);return{chunks:r.chunks,labels:r.labels,total:r.total}}
+ if(mode==='short'){const r=lazyShortChunks(schem,cs);return{chunks:r.parts,labels:[],total:r.total}}
+ const lines=withSchemPalette(()=>buildCommands(schem,mode,off,$('absorb').checked));return{chunks:chunkLines(lines,mode,cs),labels:[],total:lines.length}}
+let estTimer=0;
+function estimateParts(){
+ clearTimeout(estTimer);const o=$('partest');o.textContent='';
+ if(!schem)return;
+ if(schem.list.length/6>HUGE){o.textContent='Постройка очень большая: число частей будет после построения';return}
+ o.textContent='Считаю части…';
+ estTimer=setTimeout(()=>{if(!schem)return;try{const r=calcSchem();o.textContent='Будет частей: '+r.chunks.length+' · команд: '+r.total.toLocaleString('ru')}
+  catch(e){console.error(e);o.textContent='Не удалось посчитать части'}},150)}
+['mode','cs','absorb','tiles','ox','oy','oz'].forEach(id=>$(id).addEventListener('change',estimateParts));
+function processSchem(){
+ const r=calcSchem(),total=r.total;chunks=r.chunks;partLabels=r.labels;
  const sel=$('part');sel.innerHTML='';for(let k=0;k<chunks.length;k++)sel.add(new Option('Часть '+(k+1)+' из '+chunks.length+(partLabels[k]?' · '+partLabels[k]:''),k));
  $('info').textContent='Блоков: '+schem.list.length/6+' · команд: '+total+' · частей: '+chunks.length;
  $('res').style.display='block';show();toast('Готово!')}

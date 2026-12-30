@@ -13,7 +13,7 @@ function setup(obj){if(model)scene.remove(model);if(vox){scene.remove(vox);vox.g
  const g=new THREE.Group();g.add(obj);const s=new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
  g.scale.setScalar(3/Math.max(s.x,s.y,s.z,1e-6));g.updateMatrixWorld(true);
  g.position.sub(new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3()));g.updateMatrixWorld(true);
- schem=null;lockModelSettings(false);$('est').textContent='';model=g;scene.add(g);msize=new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
+ schem=null;whole=null;estimateParts();renderReplacements();lockModelSettings(false);$('est').textContent='';model=g;scene.add(g);msize=new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
  $('go').disabled=false;$('res').style.display='none';showBlocks(false);showDims();resetCam()}
 function load(f){if(!f)return;toast('Загрузка файла...');const url=URL.createObjectURL(f),ext=f.name.split('.').pop().toLowerCase(),
  ok=o=>{URL.revokeObjectURL(url);setup(o);toast('Файл загружен')},er=()=>{URL.revokeObjectURL(url);toast('Ошибка чтения файла',1)};
