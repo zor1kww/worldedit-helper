@@ -4,18 +4,19 @@
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css"></head><body>
 <h1>WORLDEDIT HELPER</h1>
+<details class="panel help"><summary>Как пользоваться</summary><ol><li>Выберите файл постройки.</li><li>Проверьте вид в «Просмотре», при желании замените блоки.</li><li>Нажмите «Построить команды».</li><li>Копируйте части по очереди в командный блок и активируйте его.</li></ol></details>
 <div class="layout">
 <div>
- <div class="panel"><div class="t">1. Модель</div>
+ <div class="panel"><div class="t">1. Выберите файл</div>
   <input type="file" id="file" accept=".obj,.glb,.gltf,.stl,.schem,.schematic,.zip"><div class="hint">OBJ, GLB, GLTF, STL, SCHEM, SCHEMATIC, ZIP с миром Java</div></div>
- <div class="panel"><div class="t">2. Настройки</div>
+ <div class="panel"><div class="t">2. Настройте и постройте</div>
   <div class="f"><div class="row"><span>Размер (блоков)</span><b id="sv">64</b></div>
    <input type="range" id="size" min="8" max="200" value="64"><div class="hint" id="dims">Это длина самой длинной стороны</div><div class="hint" id="est"></div></div>
   <div class="f"><label>Блоки:</label><select id="cat">
    <option value="all">Все (47 блоков)</option><option value="color">Шерсть</option>
    <option value="concrete">Бетон</option><option value="stone">Камень и материалы</option><option value="wood">Дерево</option></select></div>
   <div class="f"><label><input type="checkbox" id="fill" checked>Заполнять внутри</label></div>
-  <div class="f"><label>Команды:</label><select id="mode">
+  <div class="f"><label>Какие команды (стандартные позволяют задать координаты):</label><select id="mode">
    <option value="short">Быстрые (/shift, /s)</option><option value="std">Стандартные (/fp, /s)</option></select></div>
   <div class="f" id="crop" style="display:none"><label>Часть постройки (от и до):</label>
    <div class="oxyz"><span>X</span><input type="number" id="x1" aria-label="X от"><input type="number" id="x2" aria-label="X до"></div>
@@ -28,8 +29,11 @@
    <div class="oxyz"><input type="number" id="ox" value="0"><input type="number" id="oy" value="0"><input type="number" id="oz" value="0"></div>
    <label><input type="checkbox" id="absorb">Меньше команд для схем: внутри стен материал может измениться</label>
    <label><input type="checkbox" id="tiles">Части по участкам (если дальние края пропадают)</label></div>
-  <div class="f"><label>Деление (строк в части или число частей):</label><select id="cs">
+  <div class="f"><label>Сколько строк помещать в одну часть:</label><select id="cs">
    <option>50</option><option>100</option><option>200</option><option>500</option><option>1000</option><option>5000</option><option>10000</option><option>15000</option><option selected>29000</option><option>30000</option><option value="-1">Всего частей: 1</option><option value="-3">Всего частей: 3</option><option value="-6">Всего частей: 6</option><option value="-10">Всего частей: 10</option></select></div>
+  <details class="f" id="repl" style="display:none"><summary>Замены блоков</summary><div id="rlist"></div></details>
+  <button type="button" class="f" id="libbtn">📚 Библиотека блоков</button>
+  <div class="hint" id="partest"></div>
   <button class="main" id="go" disabled>Построить команды</button>
   <div id="prog"><i></i><span></span></div></div>
 </div>
@@ -37,8 +41,8 @@
  <div class="panel"><div class="t">Просмотр</div><div class="vp"><canvas id="cv"></canvas></div>
   <div class="bar"><button id="tv" disabled>Показать: блоки</button></div>
   <div class="hint">Двойной щелчок по сцене — сбросить камеру</div></div>
- <div class="panel" id="res" style="display:none"><div class="t">Результат</div><div class="hint" id="info"></div>
-  <div class="bar"><select id="part"></select><button id="cp">Копировать</button></div>
+ <div class="panel" id="res" style="display:none"><div class="t">3. Скопируйте в игру</div><div class="hint" id="info"></div>
+  <div class="bar"><select id="part"></select><button id="cp">Копировать часть</button></div>
   <div class="bar"><button id="save" style="width:100%">Сохранить части на телефоне</button></div>
   <div id="out"></div><div class="bar"><button id="dl" style="width:100%">Скачать всё (.txt)</button></div></div>
 </div></div>
@@ -58,6 +62,8 @@
 <script src="js/mapping_fix.js"></script>
 <script src="js/world.js"></script>
 <script src="js/schematic.js"></script>
+<script src="js/replace.js"></script>
+<script src="js/library.js"></script>
 <script src="js/pipeline.js"></script>
 <script src="js/main.js"></script>
 <script src="js/store.js"></script>
